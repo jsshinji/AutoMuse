@@ -76,7 +76,7 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | `decision.created` | 操作代理发出的 `POST /poc/music/decision` 的响应；或轮询 `GET /poc/music/decision/latest`（接口 A-1，见 §5） | 出现新的 `context_id` | `context_id`、`event_type`（仅预设触发时有）、`preset`、`target_effect`、`reason[]`、`confidence`、`music_strategy`、`rule_hits[]`、`recommendations[]`、`playback_track_id`、`playback_action`、`autoplay`、`degraded` |
 | `playback.state` | 车载屏浏览器中的 Spotify SDK 上报给 BFF；回放时来自场景文件 | 曲目变化、播放/暂停、每 5 秒一次进度 | `track_id`、`title`、`artist`、`image_url`、`is_playing`、`position_ms`、`duration_ms` |
 | `intervention.updated` | mimamori `GET /poc/music/intervention/active` | 字段有变化时 | `enabled`、`active`、`shadow`、`state`、`target_effect`、`target_low`、`target_high`、`attempt_no`、`max_attempts`、`baseline_fusion_mean`、`current_fusion_mean`、`started_at_utc`、`deadline_at_utc`、`end_reason` |
-| `intervention.transition` | mimamori `GET /poc/music/intervention/{id}/transitions` | 出现新的状态转移记录 | `event_type`、`from_state`、`to_state`、`suggested_action`、`evaluation_result`、`current_distance`、`attempt_no`、`occurred_at_utc` |
+| `intervention.transition` | mimamori `GET /poc/music/intervention/{id}/transitions` | 出现新的状态转移记录 | `intervention_id`、`event_type`、`from_state`、`to_state`、`reason`、`suggested_action`、`evaluation_result`、`current_distance`、`attempt_no`、`occurred_at_utc`。只保留这些列；`fusion_window_json`、`oriented_gain_snapshot` 等较大的列不转发，以免每次 `state.sync` 都带上 |
 | `feedback.sent` | 车载屏的反馈按钮，或 BFF 的自动观测，经 BFF 转发到 `POST /poc/music/observation/ingest` 成功后 | 用户点击；自动观测的 30 秒 / 120 秒检查点 | `context_id`、`kind`（`accept` / `skip` / `manual_change`）、`source`（`manual` / `auto`）、`track_id`、`observe_at_sec`、`result` |
 | `system.health` | TAN_tension、mimamori、recommender 的 `/healthz`；mimamori 的观测状态与介入开关；Spotify 登录（mimamori `/player/token` 的状态码，不保存令牌）；车载屏的播放器（BFF 根据上报判断） | 每 10 秒，实时与回放都运行 | `services.<名称>`：`status`（`ok` / `degraded` / `off` / `down`）、`detail` |
 | `source.changed` | BFF 自身 | 切换实时 / 回放、暂停 / 继续、改变倍速 | `source`（同信封）、`reset`（为 `true` 时画面清空状态） |
@@ -89,6 +89,9 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 - `measurement_status`：`not_started` / `waiting` / `valid` / `degraded` / `stale` / `stopped`（TAN_tension v1 契约）。另有 UI 自己的 `unreachable`：BFF 连不上 TAN_tension 时发出一次（附 `error`），恢复后回到契约中的值。
 - `decision.created` 在 M1 来自 `/poc/music/player/latest-recommendations`，带 `partial: true`；M2 起来自接口 A-1，是完整的判断结果。`partial` 只可能出现在旧的场景文件中。
 - `target_effect`：`calm_down` / `refresh_up`。
+- 时刻：mimamori 的转移记录用 `str(datetime)` 序列化（空格分隔、微秒），部分浏览器无法解析。BFF 把 `occurred_at_utc` 以及介入的 `started_at_utc`、`deadline_at_utc`、`last_evaluated_at_utc` 统一转成 `2026-12-02T05:37:00.123Z` 的形式（`live.normalize_ts`）。
+- `evaluation_result`：`achieved` / `improving` / `plateau` / `worsening` / `unknown`（`mimamori/backend/app/services/intervention/goal.py`）。
+- 介入开始时，BFF 先发 `intervention.updated`，再发该介入的 `intervention.transition`。画面在 `intervention_id` 变化时清空转移列表，顺序反过来会把刚收到的转移清掉（M3 修正）。
 - 介入状态 `state`：活动中为 `idle` / `selecting` / `playing` / `evaluating` / `verifying` / `suspended`，结束为 `completed` / `cancelled` / `abandoned` / `handoff` / `failed`（`mimamori/backend/app/services/intervention/state_machine.py`）。
 
 ### 3.3 Fusion 曲线

@@ -1,6 +1,6 @@
 # server/ — 聚合服务（BFF）
 
-> 状态（2026-12-02）：**M2**。事件模型、SSE、实时采集、回放、来源切换（M1）；预设触发、播放控制、反馈、自动播放、自动观测（M2）。录制尚未实现（见[路线图](../docs/05-roadmap.md)）。设计见 [ADR 0002](../docs/decisions/0002-bff-aggregation.md) 与[架构说明](../docs/02-architecture.md)。
+> 状态（2026-12-02）：**M3**。事件模型、SSE、实时采集、回放、来源切换（M1）；预设触发、播放控制、反馈、自动播放、自动观测（M2）；介入转移的整理与时刻统一、模拟上游（M3）。录制尚未实现（见[路线图](../docs/05-roadmap.md)）。设计见 [ADR 0002](../docs/decisions/0002-bff-aggregation.md) 与[架构说明](../docs/02-architecture.md)。
 
 独立的 FastAPI 服务（uv 项目，默认 `http://127.0.0.1:17870`）：
 
@@ -62,6 +62,7 @@ server/
 │   ├── sources.py    实时 / 回放的切换
 │   └── settings.py   设置
 ├── tools/compose_demo_scenarios.py   生成手工编写的演示场景（origin: composed）
+├── tools/fake_upstreams.py           模拟 TAN_tension 与 mimamori，用于没有传感器时检查实时画面
 └── tests/
 ```
 
@@ -76,3 +77,21 @@ uv run --extra dev ruff check src tests tools
 ## 演示场景
 
 `../scenarios/composed_*.jsonl` 由 `uv run python tools/compose_demo_scenarios.py` 生成。数值是手工编写的，不是实测；画面上标为“シミュレーション”，不能当作真实记录展示。修改生成脚本后重新运行它，并提交生成的文件。
+
+## 模拟上游
+
+没有传感器和数据库时，可以用 `tools/fake_upstreams.py` 检查实时模式下的画面。它回答 BFF 轮询的只读接口（TAN_tension 的 driver-state，mimamori 的 decision/latest、intervention/active、transitions 等），按墙上时间播放一次介入；写入接口返回 503。
+
+```powershell
+cd UI\server
+uv run python tools/fake_upstreams.py --port 18099 --scale 3
+```
+
+另开一个终端，让 BFF 连接它：
+
+```powershell
+cd UI\server
+$env:UI_TENSION_BASE_URL="http://127.0.0.1:18099"; $env:UI_MIMAMORI_BASE_URL="http://127.0.0.1:18099"; uv run python -m tan_ui
+```
+
+`--scale` 加快故事（3 为 3 倍速，整个过程约 2 分钟），`--loop` 结束后重新开始。数据全为虚构，不能录成场景或当作实测展示。

@@ -56,6 +56,59 @@ export const STAGE_ORDER: Stage[] = ["idle", "sensing", "deciding", "recommendin
 export const ENERGY: Record<string, string> = { low: "低め", medium: "中くらい", high: "高め" };
 export const VALENCE: Record<string, string> = { positive: "明るい", neutral: "中立", negative: "落ち着いた" };
 
+// mimamori's decision reasons (rule_engine.py, decision_service.py) in viewer wording.
+// Reasons not listed are internal and not shown (03-screens §3: no internal IDs).
+export const REASON_LABEL: Record<string, string> = {
+  "stress or anxiety elevated": "ストレス・不安が高まっています",
+  "fatigue or continuous driving elevated": "疲労、または長時間の運転が続いています",
+  "default to calm profile": "大きな変化はないため、落ち着いた選曲にします",
+  "unsafe_scene detected: force recommend_only": "運転に集中したい場面のため、自動では再生しません",
+  "remote recommender error: degraded": "推薦サービスに接続できず、簡易な選曲にしています",
+  "remote recommender timeout: degraded": "推薦サービスの応答がなく、簡易な選曲にしています",
+};
+
+export function reasonLabels(reasons: string[] | undefined): string[] {
+  return (reasons ?? []).map((r) => REASON_LABEL[r]).filter((r): r is string => !!r);
+}
+
+// What set the decision off. Only preset triggers carry it.
+export const EVENT_LABEL: Record<string, string> = {
+  stress_high: "ストレスの高まり",
+  fatigue_high: "疲労",
+  continuous_drive_long: "長時間の運転",
+  unsafe_scene: "注意が必要な走行シーン",
+  manual_request: "手動のリクエスト",
+};
+
+// mimamori goal.py EvaluationResult.
+export const EVALUATION_LABEL: Record<string, string> = {
+  achieved: "目標の範囲に入りました",
+  improving: "目標に近づいています",
+  plateau: "変化が小さいため、曲を切り替えます",
+  worsening: "目標から離れています",
+  unknown: "計測が足りず、判定を保留しています",
+};
+
+// How an intervention ended (state_machine.py terminal states).
+export const END_LABEL: Record<string, string> = {
+  completed: "目標達成",
+  cancelled: "中止しました",
+  abandoned: "時間内に目標に届きませんでした",
+  handoff: "運転者の操作に切り替わりました",
+  failed: "うまく実行できませんでした",
+};
+
+// Caption line in live mode, where no scenario marker provides one.
+export const LIVE_CAPTION: Record<string, string> = {
+  idle: "センサーの準備ができるのを待っています",
+  sensing: "表情と心拍から、いまの緊張度を推定しています",
+  deciding: "状態に合わせて、音楽で目指す方向を決めています",
+  recommending: "目指す方向に合う曲を選んでいます",
+  playing: "音楽を流しながら、緊張度の変化を見ています",
+  verifying: "目標の範囲に入りました。保てるかを確かめています",
+  done: "目標の状態に近づきました",
+};
+
 export const SERVICE_LABEL: Record<string, string> = {
   tension: "TAN_tension（状態推定）",
   mimamori: "mimamori（制御）",

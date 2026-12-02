@@ -1,4 +1,16 @@
-import { ENERGY, MODE, REFERENCE_BAND, STATUS_LABEL, VALENCE, formatMs } from "../copy";
+import {
+  END_LABEL,
+  ENERGY,
+  EVALUATION_LABEL,
+  EVENT_LABEL,
+  LIVE_CAPTION,
+  MODE,
+  REFERENCE_BAND,
+  STATUS_LABEL,
+  VALENCE,
+  formatMs,
+  reasonLabels,
+} from "../copy";
 import { FusionTimeline } from "../components/FusionTimeline";
 import { LevelBar, StageBar } from "../components/StageBar";
 import type { UiState } from "../types";
@@ -16,11 +28,16 @@ export function Explainer({ state, clockMs }: { state: UiState; clockMs: number 
   const strategy = d?.music_strategy;
   const playing = state.playback?.track_id;
   const remaining = iv?.deadline_at_utc && iv.active ? Date.parse(iv.deadline_at_utc) - clockMs : null;
+  const reasons = reasonLabels(d?.reason);
+  const trigger = d?.event_type ? EVENT_LABEL[d.event_type] : undefined;
+  const lastEvaluation = [...state.transitions].reverse().find((tr) => tr.evaluation_result)?.evaluation_result;
+  const ended = iv?.intervention_id && !iv.active && iv.state ? END_LABEL[iv.state] : undefined;
+  const caption = state.caption ?? (state.source.mode === "live" ? LIVE_CAPTION[state.stage] : null);
 
   return (
     <main className={`explainer ${effect ? `mode-${effect}` : ""}`}>
       <StageBar stage={state.stage} />
-      <p className="caption" aria-live="polite">{state.caption ?? " "}</p>
+      <p className="caption" aria-live="polite">{caption ?? " "}</p>
 
       <div className="explainer-grid">
         <section className={active(state.stage, "sensing")} aria-labelledby="sense-title">
@@ -44,8 +61,9 @@ export function Explainer({ state, clockMs }: { state: UiState; clockMs: number 
           <h2 id="decide-title"><span className="step">2</span>判断 <small>Decision</small></h2>
           {d ? (
             <dl className="facts">
+              {trigger && <div><dt>きっかけ</dt><dd>{trigger}</dd></div>}
               <div><dt>目標</dt><dd className="big">{effect ? MODE[effect].name : "—"}</dd></div>
-              {d.reason?.length ? <div><dt>理由</dt><dd>{d.reason.join(" / ")}</dd></div> : null}
+              {reasons.length ? <div><dt>理由</dt><dd>{reasons.join("。")}</dd></div> : null}
               {strategy && (
                 <>
                   <div><dt>テンポ</dt><dd>{strategy.tempo_bpm_range[0]}–{strategy.tempo_bpm_range[1]} BPM</dd></div>
@@ -89,7 +107,8 @@ export function Explainer({ state, clockMs }: { state: UiState; clockMs: number 
                 <span>試行 {iv.attempt_no ?? "–"}/{iv.max_attempts ?? "–"}</span>
                 <span>開始時 {iv.baseline_fusion_mean?.toFixed(1) ?? "–"} → 現在 {iv.current_fusion_mean?.toFixed(1) ?? "–"}</span>
                 {remaining != null && <span>残り {formatMs(remaining)}</span>}
-                {iv.state === "completed" && <span className="ok">目標達成</span>}
+                {iv.active && lastEvaluation && <span>{EVALUATION_LABEL[lastEvaluation] ?? ""}</span>}
+                {ended && <span className={iv.state === "completed" ? "ok" : ""}>{ended}</span>}
               </>
             ) : (
               <span className="meta">{iv && !iv.enabled ? "継続介入ループはオフです（参考範囲のみ表示）" : "介入はありません"}</span>

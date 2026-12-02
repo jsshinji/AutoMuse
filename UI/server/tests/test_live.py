@@ -132,6 +132,8 @@ async def test_intervention_lifecycle_keeps_final_state_on_screen() -> None:
     transitions = [e.data["to_state"] for e in events if e.type == "intervention.transition"]
     assert transitions == ["playing", "completed"]
     assert bus.state.intervention["state"] == "completed"
+    # The state (what a newly opened screen gets) keeps the first transition too.
+    assert [t["to_state"] for t in bus.state.transitions] == ["playing", "completed"]
 
 
 def decision_response(context_id: str, *, autoplay: bool = True) -> dict[str, Any]:
@@ -262,3 +264,40 @@ async def test_poll_forever_logs_network_errors_once(caplog) -> None:
             pass
     assert calls == 4
     assert [r.levelname for r in caplog.records] == ["WARNING"]
+
+
+def test_normalize_ts_handles_mimamori_formats() -> None:
+    from tan_ui.live import normalize_ts
+
+    # Transition trail: str(datetime) with the Z swapped in.
+    assert normalize_ts("2026-12-02 05:37:00.123456Z") == "2026-12-02T05:37:00.123Z"
+    # Session summary: isoformat with Z.
+    assert normalize_ts("2026-12-02T05:37:00.5+00:00") == "2026-12-02T05:37:00.500Z"
+    assert normalize_ts("2026-12-02T05:37:00") == "2026-12-02T05:37:00.000Z"
+    assert normalize_ts(None) is None
+    assert normalize_ts("not a time") == "not a time"
+
+
+async def test_transitions_are_trimmed_and_timestamps_normalized() -> None:
+    fake = FakeMimamori()
+    bus = EventBus()
+    collector = MimamoriCollector(bus, client_for(fake), "/poc/music")
+    start_intervention(fake, "i1", "playing")
+    fake.active["intervention"]["started_at_utc"] = "2026-12-02T05:30:00.000001Z"
+    fake.transitions["i1"] = [
+        {
+            "id": 7,
+            "to_state": "playing",
+            "reason": "start_playback",
+            "suggested_action": "switch_track",
+            "fusion_window_json": [1, 2, 3] * 100,
+            "occurred_at_utc": "2026-12-02 05:31:00.250000Z",
+        }
+    ]
+    await collector.poll_once()
+    (row,) = bus.state.transitions
+    assert row["occurred_at_utc"] == "2026-12-02T05:31:00.250Z"
+    assert row["suggested_action"] == "switch_track"
+    assert "fusion_window_json" not in row
+    assert "id" not in row
+    assert bus.state.intervention["started_at_utc"] == "2026-12-02T05:30:00.000Z"

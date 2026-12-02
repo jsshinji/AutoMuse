@@ -10,12 +10,13 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
 from tan_ui.bus import EventBus
-from tan_ui.events import SourceInfo
+from tan_ui.events import SourceInfo, iso
 from tan_ui.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,46 @@ logger = logging.getLogger(__name__)
 ACTIVE_INTERVENTION_STATES = frozenset(
     {"idle", "selecting", "playing", "evaluating", "verifying", "suspended"}
 )
+
+# Transition columns the screens use. The rest (Fusion windows, gain snapshots)
+# can be large and would ride along in every state.sync.
+TRANSITION_FIELDS = (
+    "event_type",
+    "from_state",
+    "to_state",
+    "reason",
+    "suggested_action",
+    "evaluation_result",
+    "current_distance",
+    "attempt_no",
+    "occurred_at_utc",
+)
+INTERVENTION_TIME_FIELDS = ("started_at_utc", "deadline_at_utc", "last_evaluated_at_utc")
+
+
+def normalize_ts(value: Any) -> Any:
+    """mimamori timestamps -> ``2026-12-02T05:37:00.123Z``.
+
+    The transition trail is serialised with ``str(datetime)`` (a space, not
+    ``T``, and microseconds), which browsers do not all parse. Anything that is
+    not a timestamp is passed through unchanged.
+    """
+    if not isinstance(value, str) or not value:
+        return value
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return iso(parsed)
+
+
+def map_transition(intervention_id: str, row: dict[str, Any]) -> dict[str, Any]:
+    data = {key: row.get(key) for key in TRANSITION_FIELDS if key in row}
+    data["occurred_at_utc"] = normalize_ts(row.get("occurred_at_utc"))
+    return {"intervention_id": intervention_id, **data}
+
 
 # Called with a decision.created payload and whether it is new since this source
 # started (the first one seen is whatever mimamori last stored, maybe hours old).
@@ -173,6 +214,9 @@ class MimamoriCollector:
             "driver_id": body.get("driver_id"),
             **summary,
         }
+        for key in INTERVENTION_TIME_FIELDS:
+            if key in data:
+                data[key] = normalize_ts(data[key])
 
         previous = self._last_intervention or {}
         previous_id = previous.get("intervention_id")
@@ -186,8 +230,10 @@ class MimamoriCollector:
             self._publish_intervention(previous)
 
         if current_id:
-            await self._emit_new_transitions(current_id)
+            # Session first: a new intervention_id clears the transition list on
+            # every screen, so transitions sent before it would be wiped.
             self._publish_intervention(data)
+            await self._emit_new_transitions(current_id)
             return
 
         # Nothing active now. An ended intervention stays on screen until another
@@ -213,7 +259,7 @@ class MimamoriCollector:
         rows = body.get("transitions") or []
         seen = self._seen_transitions.get(intervention_id, 0)
         for row in rows[seen:]:
-            self.bus.publish("intervention.transition", {"intervention_id": intervention_id, **row})
+            self.bus.publish("intervention.transition", map_transition(intervention_id, row))
         self._seen_transitions[intervention_id] = len(rows)
         if not rows:
             return None
