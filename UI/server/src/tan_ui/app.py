@@ -16,8 +16,10 @@ from pydantic import BaseModel, Field
 
 from tan_ui.actions import ActionError, PlayerController
 from tan_ui.bus import EventBus
+from tan_ui.demo import DemoController
 from tan_ui.events import Envelope
 from tan_ui.live import HealthMonitor
+from tan_ui.recorder import Recorder, RecorderError
 from tan_ui.replay import Clock
 from tan_ui.scenario import ScenarioError, list_scenarios
 from tan_ui.settings import Settings, get_settings
@@ -69,6 +71,17 @@ class TriggerRequest(BaseModel):
     preset: str
 
 
+class AttractRequest(BaseModel):
+    enabled: bool | None = None
+    auto_exit: bool | None = None
+    # Start the loop now instead of waiting for the idle time.
+    start: bool = False
+
+
+class RecordingRequest(BaseModel):
+    action: Literal["start", "stop"]
+
+
 def format_sse(env: Envelope) -> str:
     return f"data: {env.model_dump_json()}\n\n"
 
@@ -86,6 +99,8 @@ def create_app(
     clock: Clock | None = None,
     start_health: bool = True,
     mimamori_transport: httpx.AsyncBaseTransport | None = None,
+    tension_transport: httpx.AsyncBaseTransport | None = None,
+    start_demo: bool = True,
 ) -> FastAPI:
     settings = settings or get_settings()
     bus = EventBus(fusion_history_sec=settings.fusion_history_sec)
@@ -100,6 +115,10 @@ def create_app(
     )
     manager = SourceManager(bus, settings, clock=clock, on_decision=player.on_decision)
     health = HealthMonitor(bus, settings, extra=player.player_health)
+    recorder = Recorder(bus, settings)
+    # The demo loop runs on real time even when a test drives replays with a fake clock.
+    demo = DemoController(bus, settings, manager, recorder, tension_transport=tension_transport)
+    manager.on_switch = demo.on_source_switch
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -108,14 +127,24 @@ def create_app(
         try:
             if settings.initial_mode == "replay" and settings.initial_scenario:
                 await manager.use_replay(settings.initial_scenario, loop=True)
-            else:
+            elif settings.initial_mode == "attract":
+                await demo.start_attract()
+            if manager.current is None:
                 await manager.use_live()
         except ScenarioError:
             logger.exception("initial scenario unusable; falling back to live")
             await manager.use_live()
+        if start_demo:
+            await demo.start()
+        else:
+            demo.publish()
         try:
             yield
         finally:
+            if start_demo:
+                await demo.stop()
+            else:
+                recorder.stop()
             await manager.stop()
             await player.aclose()
             if start_health:
@@ -125,6 +154,8 @@ def create_app(
     app.state.bus = bus
     app.state.manager = manager
     app.state.player = player
+    app.state.demo = demo
+    app.state.recorder = recorder
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -200,7 +231,27 @@ def create_app(
 
     @app.post("/ui/actions/trigger")
     async def trigger(body: TriggerRequest) -> dict[str, Any]:
+        # A preset is the operator taking over from the attract loop (03-screens §5).
+        await demo.leave_attract()
         return await _run(player.trigger(body.preset))
+
+    @app.post("/ui/actions/attract")
+    async def attract(body: AttractRequest) -> dict[str, Any]:
+        try:
+            return await demo.configure(
+                enabled=body.enabled, auto_exit=body.auto_exit, start=body.start
+            )
+        except ScenarioError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/ui/actions/recording")
+    async def recording(body: RecordingRequest) -> dict[str, Any]:
+        try:
+            if body.action == "start":
+                return demo.start_recording()
+            return demo.stop_recording()
+        except RecorderError as exc:
+            raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
     @app.post("/ui/actions/reset")
     async def reset() -> dict[str, Any]:

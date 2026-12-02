@@ -9,3 +9,7 @@ dist/
 
 # 现场录制的回放场景默认不入库，只提交经过审阅的样例（见 scenarios/README.md）
 scenarios/recorded/
+
+# start.ps1：服务日志与 kiosk 浏览器的配置目录
+logs/
+.kiosk/

@@ -19,7 +19,7 @@ PLOTTABLE_STATUSES = frozenset({"valid", "degraded"})
 # Events stamped with wall-clock time in either mode (health is checked against
 # the real services; source changes are the service's own). They must not move
 # the clock, which in replay runs on the scenario's timeline.
-CLOCKLESS_TYPES = frozenset({"system.health", "source.changed", "state.sync"})
+CLOCKLESS_TYPES = frozenset({"system.health", "source.changed", "state.sync", "demo.control"})
 
 
 class UiState:
@@ -35,6 +35,8 @@ class UiState:
         self.transitions: list[dict[str, Any]] = []
         self.feedback: list[dict[str, Any]] = []
         self.health: dict[str, Any] | None = None
+        # Attract loop and recorder status (operator console, REC light).
+        self.control: dict[str, Any] | None = None
         self.stage: str = "idle"
         self.caption: str | None = None
 
@@ -66,6 +68,8 @@ class UiState:
                 del self.feedback[:-20]
             case "system.health":
                 self.health = env.data
+            case "demo.control":
+                self.control = env.data
             case "demo.stage":
                 self.stage = env.data.get("stage", self.stage)
                 self.caption = env.data.get("caption")
@@ -86,6 +90,7 @@ class UiState:
             "transitions": list(self.transitions),
             "feedback": list(self.feedback),
             "health": self.health,
+            "control": self.control,
             "stage": self.stage,
             "caption": self.caption,
         }

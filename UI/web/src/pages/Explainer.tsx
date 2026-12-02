@@ -3,6 +3,7 @@ import {
   ENERGY,
   EVALUATION_LABEL,
   EVENT_LABEL,
+  ATTRACT_NOTE,
   LIVE_CAPTION,
   MODE,
   REFERENCE_BAND,
@@ -32,12 +33,14 @@ export function Explainer({ state, clockMs }: { state: UiState; clockMs: number 
   const trigger = d?.event_type ? EVENT_LABEL[d.event_type] : undefined;
   const lastEvaluation = [...state.transitions].reverse().find((tr) => tr.evaluation_result)?.evaluation_result;
   const ended = iv?.intervention_id && !iv.active && iv.state ? END_LABEL[iv.state] : undefined;
-  const caption = state.caption ?? (state.source.mode === "live" ? LIVE_CAPTION[state.stage] : null);
+  // Recorded scenarios carry markers without captions: fall back to the stage text.
+  const caption = state.caption ?? LIVE_CAPTION[state.stage];
 
   return (
     <main className={`explainer ${effect ? `mode-${effect}` : ""}`}>
       <StageBar stage={state.stage} />
       <p className="caption" aria-live="polite">{caption ?? " "}</p>
+      {state.source.attract && <p className="attract-note">{ATTRACT_NOTE}</p>}
 
       <div className="explainer-grid">
         <section className={active(state.stage, "sensing")} aria-labelledby="sense-title">

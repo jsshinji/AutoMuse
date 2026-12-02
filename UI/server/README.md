@@ -1,6 +1,6 @@
 # server/ — 聚合服务（BFF）
 
-> 状态（2026-12-02）：**M3**。事件模型、SSE、实时采集、回放、来源切换（M1）；预设触发、播放控制、反馈、自动播放、自动观测（M2）；介入转移的整理与时刻统一、模拟上游（M3）。录制尚未实现（见[路线图](../docs/05-roadmap.md)）。设计见 [ADR 0002](../docs/decisions/0002-bff-aggregation.md) 与[架构说明](../docs/02-architecture.md)。
+> 状态（2026-12-02）：**M4**。事件模型、SSE、实时采集、回放、来源切换（M1）；预设触发、播放控制、反馈、自动播放、自动观测（M2）；介入转移的整理与时刻统一、模拟上游（M3）；录制、待机循环、录制文件入库工具（M4）。见[路线图](../docs/05-roadmap.md)。设计见 [ADR 0002](../docs/decisions/0002-bff-aggregation.md) 与[架构说明](../docs/02-architecture.md)。
 
 独立的 FastAPI 服务（uv 项目，默认 `http://127.0.0.1:17870`）：
 
@@ -57,12 +57,16 @@ server/
 │   ├── live.py       实时来源：TAN_tension / mimamori 采集器、阶段推断、服务状态检查
 │   ├── actions.py    对 mimamori 的操作：播放、反馈、预设、自动播放、自动观测
 │   ├── presets.py    4 个预设与判断请求的生成（移植自 mock_event_trigger_ui.py）
-│   ├── replay.py     回放来源：按场景时间轴发出事件，支持倍速、暂停
+│   ├── replay.py     回放来源：按场景时间轴发出事件，支持倍速、暂停、场景列表循环
+│   ├── recorder.py   录制：实时事件写成场景文件（替换标识）
+│   ├── demo.py       展示控制：待机循环的开始与退出、录制时长上限
+│   ├── promote.py    录制文件截取为场景（tools/promote_recording.py 使用）
 │   ├── scenario.py   场景文件的读取与校验
 │   ├── sources.py    实时 / 回放的切换
 │   └── settings.py   设置
 ├── tools/compose_demo_scenarios.py   生成手工编写的演示场景（origin: composed）
 ├── tools/fake_upstreams.py           模拟 TAN_tension 与 mimamori，用于没有传感器时检查实时画面
+├── tools/promote_recording.py        把 scenarios/recorded/ 的录制截取为场景库中的场景
 └── tests/
 ```
 
@@ -95,3 +99,14 @@ $env:UI_TENSION_BASE_URL="http://127.0.0.1:18099"; $env:UI_MIMAMORI_BASE_URL="ht
 ```
 
 `--scale` 加快故事（3 为 3 倍速，整个过程约 2 分钟），`--loop` 结束后重新开始。数据全为虚构，不能录成场景或当作实测展示。
+
+## 录制与入库
+
+操作员控制台的“展示モード”面板开始 / 停止录制，文件写入 `../scenarios/recorded/`（不入库）。审阅后截取为场景：
+
+```powershell
+cd UI\server
+uv run python tools/promote_recording.py rec_20261210_051200 --id calm_down_switch_then_success --title "リラックス：曲を切り替えて目標へ" --from 12s --to 10m40s
+```
+
+步骤与注意事项见[展会模式 §4](../docs/04-demo-mode.md#4-录制)。

@@ -27,7 +27,8 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | 采集器 | 定时调用上游接口，把变化转换成 UI 事件 | 不写上游数据；不做业务判断 |
 | 回放器 | 按时间轴从场景文件读出事件，支持倍速、暂停、跳转 | 不调用上游 |
 | 事件总线 | 同一时刻只接一个来源（实时或回放），广播给所有已连接的画面 | — |
-| 录制器 | 把实时事件写成场景文件 | 不录制图像 |
+| 录制器 | 把实时事件写成场景文件（`recorder.py`，M4）；写入时替换标识 | 不录制图像；回放时不录制 |
+| 展示控制 | 待机循环的开始与退出、录制的时长上限（`demo.py`，M4） | 不在录制中或介入进行中启动待机循环 |
 | 操作代理 | 执行操作员控制台的操作：发送场景请求、播放控制、切换来源、重置 | 不绕过 mimamori 的规则和策略 |
 | 前端 | 三个画面，只消费事件、只调用 BFF | 不直接调用 TAN_tension 和 recommender |
 
@@ -81,6 +82,7 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | `system.health` | TAN_tension、mimamori、recommender 的 `/healthz`；mimamori 的观测状态与介入开关；Spotify 登录（mimamori `/player/token` 的状态码，不保存令牌）；车载屏的播放器（BFF 根据上报判断） | 每 10 秒，实时与回放都运行 | `services.<名称>`：`status`（`ok` / `degraded` / `off` / `down`）、`detail` |
 | `source.changed` | BFF 自身 | 切换实时 / 回放、暂停 / 继续、改变倍速 | `source`（同信封）、`reset`（为 `true` 时画面清空状态） |
 | `demo.stage` | 回放器（来自场景文件中的标记）；实时时由 BFF 根据事件推断 | 进入流程的某一段 | `stage`：`idle` / `sensing` / `deciding` / `recommending` / `playing` / `verifying` / `done`；`caption`（可选） |
+| `demo.control` | BFF 自身（M4） | 待机循环或录制的状态变化；录制中每 5 秒一次 | `attract`：`enabled`、`running`、`auto_exit`、`idle_sec`、`error`；`recording`：`allowed`、`active`、`id`、`started_at`、`entries`、`max_sec`、`last_file`。与 `system.health` 一样不推进回放时钟，切换来源时保留 |
 | `clock.tick` | 回放器 | 回放中每 1 秒（墙上时间）一次；结束时带 `ended: true` | 无（只推进回放时钟，让倒计时连续变化） |
 | `state.sync` | BFF 自身 | 每次 SSE 连接（含重连）时的第一条 | 当前状态的全部内容（含 Fusion 历史） |
 
@@ -117,9 +119,10 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | `POST /ui/feedback` | 车载屏 | `{kind: "accept" / "skip", position_ms?, is_playing?}`，按播放位置选 30 / 120 秒检查点，转发到 `/observation/ingest`；`skip` 记录后切到下一首 | M2 |
 | `POST /ui/actions/trigger` | 操作员控制台 | `{preset}`，见 §6 | M2 |
 | `POST /ui/actions/reset` | 操作员控制台 | 暂停播放，并以 `stopped` 结束观测会话，回到待机 | M2 |
-| `POST /ui/actions/recording` | 操作员控制台 | 开始 / 停止录制 | M4 |
+| `POST /ui/actions/recording` | 操作员控制台 | `{action: "start" / "stop"}`。回放时 409（`replay_mode`），`UI_RECORDING_ALLOWED=false` 时 403（`recording_disabled`），已在录制时 409。停止时返回保存的文件 | M4 |
+| `POST /ui/actions/attract` | 操作员控制台 | `{enabled?, auto_exit?, start?}`：开关待机循环、开关“有人坐下就退出”、立即开始。关闭正在运行的待机循环时回到实时 | M4 |
 
-M2 的操作接口只在实时模式下有效，回放时返回 409（`replay_mode`），什么都不发给 mimamori。车载屏播放器未连接时，需要设备的操作返回 409（`player_not_connected`）。mimamori 返回错误时 BFF 返回 502，并附上 mimamori 的状态码和说明。
+M2 的操作接口只在实时模式下有效，回放时返回 409（`replay_mode`），什么都不发给 mimamori。例外是待机循环中的 `trigger`：BFF 先切回实时再发送（[03 画面 §5](03-screens.md#5-待机循环attract-loop)）。车载屏播放器未连接时，需要设备的操作返回 409（`player_not_connected`）。mimamori 返回错误时 BFF 返回 502，并附上 mimamori 的状态码和说明。
 
 请求和响应的完整格式以运行中 BFF 的 `/openapi.json`（`/docs`）为准。
 
@@ -132,7 +135,7 @@ M2 的操作接口只在实时模式下有效，回放时返回 409（`replay_mo
 ```
 
 - 切换来源时，BFF 先发 `source.changed`，前端收到后清空画面状态，再接收新来源的事件。
-- 回放期间实时采集器继续运行，但其事件不进入事件总线，只用于更新 `system.health`，以便操作员知道何时可以切回实时。
+- 回放期间实时采集器停止；服务状态（`system.health`）照常每 10 秒检查。待机循环开启了“有人坐下就退出”时，BFF 另外每秒读一次 TAN_tension 的 driver-state，只用于判断是否有人，不进入事件总线。
 - 回放时 BFF **不调用** mimamori 的 `decision`、`playback/execute` 等有副作用的接口。
 - 回放时车载屏的播放：若场景指定了本地音源，播放本地文件；否则只显示曲目信息和进度，不发声（是否允许展会公开播放见 [01 需求 Q-1](01-requirements.md#6-待确认事项)）。
 
@@ -188,3 +191,16 @@ mimamori 的观测与介入循环（若已开启）接管后续，BFF 通过轮�
 - BFF 也会轮询 TAN_tension，与 tension bridge、播放观测循环并列，成为第三个读取方。TAN_tension 接口是只读的，影响应很小，但需要在联调时确认其负载。
 - `/poc/music/intervention/active` 只返回一个驾驶员的活动介入。本模块按“一台车一个驾驶员”设计，不支持多驾驶员同时显示。
 - mimamori 的观测、介入循环默认关闭。关闭时讲解屏的“验证”一段只能显示参考区间和 Fusion 曲线，没有介入状态；展会需要完整闭环时，要么开启对应的运行模式，要么使用回放。
+
+## 7. 录制与待机循环（M4）
+
+**录制**（`server/src/tan_ui/recorder.py`）：操作员开始录制后，录制器作为事件总线的监听者，把实时来源的 `tension.snapshot`、`decision.created`、`playback.state`、`intervention.*`、`feedback.sent` 和 `demo.stage`（转成 `marker`）逐行写入 `scenarios/recorded/<id>.jsonl.part`；停止时补上头部，改名为 `rec_YYYYMMDD_HHMMSS.jsonl`，并按场景格式校验一次。
+
+- 开始时先写入当时的状态（阶段、最新的测量、判断、播放、介入与转移），录下来的文件从中途开始也能独立回放。
+- `context_id`、`intervention_id`、TAN_tension 的 `session_id` 换成同一文件内一致的演示值（`ctx-demo-001` 等），`driver_id` 换成 `driver_demo`。原始值不写入文件。
+- 切换来源（包括进入待机循环）时自动停止；超过 `UI_RECORDING_MAX_SEC`（默认 30 分钟）自动停止。
+- 录下的文件是原始记录，不出现在场景列表中。入库前用 `server/tools/promote_recording.py` 截取片段（见 [04 展会模式 §4](04-demo-mode.md#4-录制)）。
+
+**待机循环**（`server/src/tan_ui/demo.py`）：回放器可以接收一个场景列表，按顺序无限循环，每个场景用自己的 `default_speed`（或 `UI_ATTRACT_SPEED`）。来源信息带 `attract: true`，画面据此显示 `DEMO`。开始与退出的规则见 [03 画面 §5](03-screens.md#5-待机循环attract-loop)。展示控制每秒检查一次。
+
+**启动脚本**（`UI/start.ps1`）：按模式设定环境变量，启动 BFF 并在其退出后 3 秒内重启（画面自动重连），然后以 kiosk 模式打开车载屏和讲解屏。日志写入 `UI/logs/`。

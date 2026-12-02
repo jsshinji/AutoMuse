@@ -37,6 +37,7 @@ export function App() {
         theme={theme}
         onCycleTheme={cycle}
         title={TITLES[route]}
+        control={state.control}
       />
       {route === "cockpit" && <Cockpit state={state} clockMs={clockMs} />}
       {route === "explainer" && <Explainer state={state} clockMs={clockMs} />}

@@ -1,4 +1,4 @@
-import type { ScenarioSummary, SourceInfo, UiConfig } from "./types";
+import type { DemoControl, ScenarioSummary, SourceInfo, UiConfig } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -68,6 +68,14 @@ export function triggerPreset(preset: string): Promise<TriggerResult> {
 
 export function resetPlayback(): Promise<{ paused: boolean }> {
   return post("/ui/actions/reset");
+}
+
+export function setAttract(body: { enabled?: boolean; auto_exit?: boolean; start?: boolean }): Promise<DemoControl> {
+  return post("/ui/actions/attract", body);
+}
+
+export function recording(action: "start" | "stop"): Promise<DemoControl["recording"] & { saved?: string | null }> {
+  return post("/ui/actions/recording", { action });
 }
 
 // --- the cockpit's player -------------------------------------------------------

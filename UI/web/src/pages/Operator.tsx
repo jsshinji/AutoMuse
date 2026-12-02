@@ -4,8 +4,10 @@ import {
   ApiError,
   getConfig,
   listScenarios,
+  recording,
   replayCommand,
   resetPlayback,
+  setAttract,
   switchToLive,
   switchToReplay,
   triggerPreset,
@@ -36,6 +38,8 @@ export function Operator({ state }: { state: UiState }) {
   const [liveError, setLiveError] = useState<string | null>(null);
   const source = state.source;
   const live = source.mode === "live";
+  // A preset during the attract loop takes over from it (the BFF switches to live).
+  const canTrigger = live || !!source.attract;
 
   useEffect(() => {
     getConfig()
@@ -104,7 +108,10 @@ export function Operator({ state }: { state: UiState }) {
       <section className="panel">
         <h2>データソース</h2>
         <p className="current-source">
-          現在：{source.mode === "live" ? "ライブ" : `リプレイ「${source.title ?? source.scenario}」 ×${source.speed}`}
+          現在：
+          {source.mode === "live"
+            ? "ライブ"
+            : `${source.attract ? "待機ループ" : "リプレイ"}「${source.title ?? source.scenario}」 ×${source.speed}`}
           {source.paused ? "（一時停止中）" : ""}
         </p>
         <div className="row">
@@ -184,7 +191,7 @@ export function Operator({ state }: { state: UiState }) {
         </p>
         <div className="preset-grid">
           {(config?.presets ?? []).map((p) => (
-            <button key={p.id} type="button" disabled={busy || !live} onClick={() => trigger(p.id, p.label)}>
+            <button key={p.id} type="button" disabled={busy || !canTrigger} onClick={() => trigger(p.id, p.label)}>
               {p.label}
               <small>{p.description}</small>
             </button>
@@ -204,7 +211,8 @@ export function Operator({ state }: { state: UiState }) {
             再生を止めて待機に戻す
           </button>
         </div>
-        {!live && <p className="meta">リプレイ中は送信できません。</p>}
+        {!canTrigger && <p className="meta">リプレイ中は送信できません。</p>}
+        {source.attract && <p className="meta">プリセットを押すと待機ループを抜けてライブに戻ります。</p>}
         {liveResult && <p className="result" role="status">{liveResult}</p>}
         {liveError && <p className="error" role="alert">{liveError}</p>}
         {decision && (
@@ -214,6 +222,8 @@ export function Operator({ state }: { state: UiState }) {
           </p>
         )}
       </section>
+
+      <DemoPanel state={state} busy={busy} run={run} />
 
       <section className="panel">
         <h2>Spotify</h2>
@@ -260,5 +270,123 @@ export function Operator({ state }: { state: UiState }) {
         </div>
       </section>
     </main>
+  );
+}
+
+function elapsed(since: string | null): string {
+  if (!since) return "";
+  const sec = Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
+// Attract loop and recorder (03-screens §4, §5; 04-demo-mode §4).
+function DemoPanel({
+  state,
+  busy,
+  run,
+}: {
+  state: UiState;
+  busy: boolean;
+  run: (action: () => Promise<unknown>, confirmText?: string) => Promise<void>;
+}) {
+  const control = state.control;
+  const live = state.source.mode === "live";
+  const [, setTick] = useState(0);
+  const recordingActive = control?.recording.active ?? false;
+  useEffect(() => {
+    if (!recordingActive) return;
+    const timer = window.setInterval(() => setTick((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [recordingActive]);
+
+  if (!control) {
+    return (
+      <section className="panel">
+        <h2>展示モード</h2>
+        <p className="meta">状態を取得しています…</p>
+      </section>
+    );
+  }
+  const { attract, recording: rec } = control;
+  const attractStatus = attract.running
+    ? "待機ループを再生中"
+    : attract.enabled
+      ? live
+        ? `操作がないまま ${attract.idle_sec} 秒たつと待機ループを始めます`
+        : "リプレイ中は待機ループを始めません"
+      : "オフ";
+
+  return (
+    <section className="panel">
+      <h2>展示モード</h2>
+      <h3>待機ループ</h3>
+      <p className="meta">
+        無人のときにシナリオを順に繰り返し再生します（バッジは DEMO）。プリセットを押すかライブに切り替えると抜けます。
+      </p>
+      <div className="row">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={attract.enabled}
+            disabled={busy}
+            onChange={(e) => run(() => setAttract({ enabled: e.target.checked }))}
+          />
+          待機ループを使う
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={attract.auto_exit}
+            disabled={busy}
+            onChange={(e) => run(() => setAttract({ auto_exit: e.target.checked }))}
+          />
+          人が座ったらライブに戻る（座っている間は始めない）
+        </label>
+        <button
+          type="button"
+          disabled={busy || attract.running}
+          onClick={() => run(() => setAttract({ start: true }), "待機ループを今すぐ始めます。画面の表示はリセットされます。")}
+        >
+          今すぐ待機ループ
+        </button>
+      </div>
+      <p className="result" role="status">
+        {attractStatus}
+        {attract.error === "no_scenarios" ? "（再生できるシナリオがありません）" : ""}
+      </p>
+
+      <h3>録画</h3>
+      <p className="meta">
+        ライブのイベント（数値と曲名のみ。映像は含みません）を scenarios/recorded/ に保存します。来場者を録画するには事前の同意が必要です。
+      </p>
+      {!rec.allowed ? (
+        <p className="meta">この環境では録画が無効になっています（UI_RECORDING_ALLOWED=false）。</p>
+      ) : (
+        <div className="row">
+          {rec.active ? (
+            <button type="button" className="danger" disabled={busy} onClick={() => run(() => recording("stop"))}>
+              録画を止める
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy || !live}
+              onClick={() => run(() => recording("start"), "ライブのイベントを録画します。録画される人の同意を得ていますか？")}
+            >
+              録画を始める
+            </button>
+          )}
+        </div>
+      )}
+      <p className="result" role="status">
+        {rec.active
+          ? `録画中 ${elapsed(rec.started_at)}（${rec.entries} 件、最長 ${Math.round(rec.max_sec / 60)} 分で自動停止）`
+          : rec.last_file
+            ? `保存しました：scenarios/recorded/${rec.last_file}`
+            : live
+              ? "録画していません"
+              : "リプレイ中は録画できません"}
+      </p>
+    </section>
   );
 }

@@ -109,6 +109,9 @@ export const LIVE_CAPTION: Record<string, string> = {
   done: "目標の状態に近づきました",
 };
 
+// Explainer, under the caption, while the attract loop runs (03-screens §5; wording TBD).
+export const ATTRACT_NOTE = "デモ映像です。運転席に座ると、あなたの状態で動きます。";
+
 export const SERVICE_LABEL: Record<string, string> = {
   tension: "TAN_tension（状態推定）",
   mimamori: "mimamori（制御）",

@@ -38,6 +38,9 @@ class ReplaySource:
     The scenario clock runs at ``speed`` times wall-clock speed and can be paused.
     Event timestamps are the scenario's own (``recorded_at + t_ms``), so deadlines
     and start times inside the recorded data stay consistent with the clock.
+
+    With a ``playlist`` the source plays each scenario in turn, forever (the
+    attract loop). Without ``speed``, each one runs at its own default speed.
     """
 
     def __init__(
@@ -49,11 +52,16 @@ class ReplaySource:
         loop: bool = False,
         clock: Clock | None = None,
         tick_sec: float = 1.0,
+        playlist: list[Scenario] | None = None,
+        attract: bool = False,
     ) -> None:
         self.bus = bus
-        self.scenario = scenario
-        self.speed = speed or scenario.header.default_speed
-        self.loop = loop
+        self.playlist = playlist or [scenario]
+        self.scenario = self.playlist[0]
+        self.fixed_speed = speed
+        self.speed = speed or self.scenario.header.default_speed
+        self.loop = loop or len(self.playlist) > 1
+        self.attract = attract
         self.clock = clock or SystemClock()
         self.tick_sec = tick_sec
         self.paused = False
@@ -77,6 +85,7 @@ class ReplaySource:
             origin=header.origin,
             speed=self.speed,
             paused=self.paused,
+            attract=self.attract,
         )
 
     async def start(self) -> None:
@@ -116,6 +125,7 @@ class ReplaySource:
             raise ValueError("speed must be positive")
         self._anchor(self.position_ms)
         self.speed = speed
+        self.fixed_speed = speed
         self.bus.update_source(self.source_info, ts=self._ts(self.position_ms))
 
     @property
@@ -131,11 +141,14 @@ class ReplaySource:
 
     async def _run(self) -> None:
         try:
+            index = 0
             while True:
+                self._select(self.playlist[index])
                 await self._play_once()
                 if not self.loop:
                     self.finished = True
                     return
+                index = (index + 1) % len(self.playlist)
         except asyncio.CancelledError:
             raise
         except Exception:  # pragma: no cover - a broken replay must not kill the service
@@ -172,6 +185,12 @@ class ReplaySource:
             if now - last_tick >= self.tick_sec and self.position_ms < target_ms:
                 last_tick = now
                 self.bus.publish("clock.tick", {}, ts=self._ts(self.position_ms))
+
+    def _select(self, scenario: Scenario) -> None:
+        self.scenario = scenario
+        self._base = parse_iso(scenario.header.recorded_at)
+        if self.fixed_speed is None:
+            self.speed = scenario.header.default_speed
 
     def _anchor(self, pos_ms: float) -> None:
         self._anchor_pos_ms = pos_ms

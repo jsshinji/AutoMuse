@@ -23,6 +23,7 @@ EventType = Literal[
     "system.health",
     "source.changed",
     "demo.stage",
+    "demo.control",
 ]
 
 # Types a scenario file may contain. The rest are produced by the service itself.
@@ -49,6 +50,8 @@ class SourceInfo(BaseModel):
     origin: Literal["recorded", "composed"] | None = None
     speed: float | None = None
     paused: bool = False
+    # The attract loop (03-screens §5): unattended replay of the scenario library.
+    attract: bool = False
 
 
 class Envelope(BaseModel):

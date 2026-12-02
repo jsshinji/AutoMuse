@@ -38,13 +38,40 @@ class Settings(BaseSettings):
     # How much Fusion history the explainer timeline keeps.
     fusion_history_sec: float = 1200.0
 
-    # What the bus is attached to at startup.
-    initial_mode: Literal["live", "replay"] = "live"
+    # What the bus is attached to at startup. "attract" switches the attract loop
+    # on and starts it at once (script B, 04-demo-mode §2.2).
+    initial_mode: Literal["live", "replay", "attract"] = "live"
     initial_scenario: str | None = None
     default_replay_speed: float = 4.0
 
+    # Attract loop (03-screens §5). Off until the operator (or the start script)
+    # switches it on.
+    attract_enabled: bool = False
+    # Live time without a new decision or an active intervention before it starts.
+    attract_idle_sec: float = 60.0
+    # Comma-separated scenario ids; empty means every valid scenario in scenarios_dir.
+    attract_scenarios: str = ""
+    # None plays each scenario at its own default_speed.
+    attract_speed: float | None = None
+    # Leave the loop when TAN_tension reports "valid" for attract_presence_sec.
+    attract_auto_exit: bool = True
+    attract_presence_sec: float = 5.0
+
+    # Recorder (04-demo-mode §4). Recording always starts off; set this to false
+    # where nobody may record at all (an exhibition without a consent process).
+    recording_allowed: bool = True
+    recording_max_sec: float = 1800.0
+
     scenarios_dir: Path = _UI_ROOT / "scenarios"
     web_dist_dir: Path = _UI_ROOT / "web" / "dist"
+
+    @property
+    def recordings_dir(self) -> Path:
+        return self.scenarios_dir / "recorded"
+
+    @property
+    def attract_scenario_ids(self) -> list[str]:
+        return [s.strip() for s in self.attract_scenarios.split(",") if s.strip()]
 
 
 @lru_cache

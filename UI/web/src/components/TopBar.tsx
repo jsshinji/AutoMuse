@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { ThemeChoice } from "../theme";
-import type { SourceInfo, TensionSnapshot } from "../types";
+import type { DemoControl, SourceInfo, TensionSnapshot } from "../types";
 import type { Connection } from "../useUiEvents";
 
 const THEME_LABEL: Record<ThemeChoice, string> = { auto: "自動", light: "ライト", dark: "ダーク" };
@@ -12,6 +12,14 @@ export function SourceBadge({ source }: { source: SourceInfo }) {
       <span className="badge badge-live">
         <span className="dot" aria-hidden="true" />
         LIVE
+      </span>
+    );
+  }
+  if (source.attract) {
+    return (
+      <span className="badge-group">
+        <span className="badge badge-replay" title={source.title ?? undefined}>DEMO</span>
+        {source.origin === "composed" && <span className="badge badge-sim">シミュレーション</span>}
       </span>
     );
   }
@@ -47,6 +55,7 @@ export function TopBar({
   theme,
   onCycleTheme,
   title,
+  control,
 }: {
   source: SourceInfo;
   tension: TensionSnapshot | null;
@@ -54,6 +63,7 @@ export function TopBar({
   theme: ThemeChoice;
   onCycleTheme: () => void;
   title?: string;
+  control?: DemoControl | null;
 }) {
   const sensing = tension?.measurement_status === "valid" || tension?.measurement_status === "degraded";
   return (
@@ -71,6 +81,12 @@ export function TopBar({
           {sensing ? "センシング中" : "センシング待機"}
         </span>
         {connection !== "open" && <span className="pill pill-warn">再接続中…</span>}
+        {control?.recording.active && (
+          <span className="pill pill-rec" title="この画面のデータを記録しています">
+            <span className="dot" aria-hidden="true" />
+            録画中
+          </span>
+        )}
       </div>
       <div className="topbar-right">
         <SourceBadge source={source} />

@@ -11,7 +11,8 @@ export type EventType =
   | "feedback.sent"
   | "system.health"
   | "source.changed"
-  | "demo.stage";
+  | "demo.stage"
+  | "demo.control";
 
 export type Stage = "idle" | "sensing" | "deciding" | "recommending" | "playing" | "verifying" | "done";
 
@@ -22,6 +23,8 @@ export interface SourceInfo {
   origin: "recorded" | "composed" | null;
   speed: number | null;
   paused: boolean;
+  /** The attract loop (03-screens §5). */
+  attract?: boolean;
 }
 
 export interface Envelope<T = Record<string, unknown>> {
@@ -143,6 +146,26 @@ export interface UiState {
   health: { services: Record<string, ServiceHealth> } | null;
   stage: Stage;
   caption: string | null;
+  control: DemoControl | null;
+}
+
+export interface DemoControl {
+  attract: {
+    enabled: boolean;
+    running: boolean;
+    auto_exit: boolean;
+    idle_sec: number;
+    error: string | null;
+  };
+  recording: {
+    allowed: boolean;
+    active: boolean;
+    id: string | null;
+    started_at: string | null;
+    entries: number;
+    max_sec: number;
+    last_file: string | null;
+  };
 }
 
 export interface ScenarioSummary {

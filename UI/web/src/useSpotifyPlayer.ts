@@ -96,6 +96,9 @@ export function useSpotifyPlayer(active: boolean): SpotifyPlayer {
   const player = useRef<SdkPlayer | null>(null);
   const deviceId = useRef<string | null>(null);
   const token = useRef<{ value: string; expiresAt: number } | null>(null);
+  // Someone enabled the player in this page: reconnect by ourselves after a
+  // replay (the attract loop comes and goes without anyone at the screen).
+  const wanted = useRef(false);
 
   const send = useCallback((report: PlaybackReport) => {
     reportPlayback(report).catch(() => {
@@ -125,6 +128,7 @@ export function useSpotifyPlayer(active: boolean): SpotifyPlayer {
   }, [send]);
 
   const enable = useCallback(async () => {
+    wanted.current = true;
     if (player.current && deviceId.current) {
       await player.current.activateElement?.();
       return;
@@ -200,10 +204,12 @@ export function useSpotifyPlayer(active: boolean): SpotifyPlayer {
     return () => window.clearInterval(timer);
   }, [status, send]);
 
-  // Replay does not touch the real player: let go of the device.
+  // Replay does not touch the real player: let go of the device, and take it
+  // back when live returns if it had been enabled here before.
   useEffect(() => {
     if (!active) disconnect();
-  }, [active, disconnect]);
+    else if (wanted.current && !player.current) void enable();
+  }, [active, disconnect, enable]);
 
   useEffect(() => () => disconnect(), [disconnect]);
 
