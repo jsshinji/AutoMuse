@@ -5,17 +5,25 @@ from __future__ import annotations
 import asyncio
 
 from tan_ui.bus import EventBus
-from tan_ui.live import LiveSource
+from tan_ui.live import DecisionHook, LiveSource
 from tan_ui.replay import Clock, ReplaySource
 from tan_ui.scenario import find_scenario
 from tan_ui.settings import Settings
 
 
 class SourceManager:
-    def __init__(self, bus: EventBus, settings: Settings, *, clock: Clock | None = None) -> None:
+    def __init__(
+        self,
+        bus: EventBus,
+        settings: Settings,
+        *,
+        clock: Clock | None = None,
+        on_decision: DecisionHook | None = None,
+    ) -> None:
         self.bus = bus
         self.settings = settings
         self.clock = clock
+        self.on_decision = on_decision
         self.current: LiveSource | ReplaySource | None = None
         self._lock = asyncio.Lock()
 
@@ -26,7 +34,7 @@ class SourceManager:
     async def use_live(self) -> None:
         async with self._lock:
             await self._stop_current()
-            self.current = LiveSource(self.bus, self.settings)
+            self.current = LiveSource(self.bus, self.settings, self.on_decision)
             await self.current.start()
 
     async def use_replay(

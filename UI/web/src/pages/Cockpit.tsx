@@ -1,6 +1,38 @@
+import { useState } from "react";
+
+import { ApiError, playerCommand, sendFeedback } from "../api";
 import { INTERVENTION_LINE, LEVEL_LABEL, MODE, STATUS_LABEL, formatMs } from "../copy";
 import { Orb } from "../components/Orb";
 import type { UiState } from "../types";
+import { useSpotifyPlayer, type SpotifyPlayer } from "../useSpotifyPlayer";
+
+const ERROR_TEXT: Record<string, string> = {
+  player_not_connected: "プレーヤーが接続されていません",
+  "no track to play": "再生できる曲がありません",
+  "no recommendations": "おすすめの曲がまだありません",
+  "no decision to give feedback on": "まだ選曲されていません",
+};
+
+function errorText(error: unknown): string {
+  if (error instanceof ApiError && typeof error.detail === "string") {
+    return ERROR_TEXT[error.detail] ?? "操作できませんでした";
+  }
+  return "操作できませんでした";
+}
+
+/** Shown in place of the controls until the browser is a Spotify device. */
+function PlayerBanner({ player }: { player: SpotifyPlayer }) {
+  if (player.status === "ready") return null;
+  if (player.status === "connecting") return <p className="player-banner">プレーヤーに接続しています…</p>;
+  return (
+    <div className="player-banner">
+      <button type="button" className="primary" onClick={() => void player.enable()}>
+        {player.status === "off" ? "タップして音楽を有効にする" : "もう一度接続する"}
+      </button>
+      {player.message && <small className="is-warn">{player.message}</small>}
+    </div>
+  );
+}
 
 const SWITCH_NOTICE_MS = 5_000;
 const DONE_NOTICE_MS = 10_000;
@@ -21,6 +53,49 @@ function interventionLine(state: UiState, clockMs: number): string | null {
 }
 
 export function Cockpit({ state, clockMs }: { state: UiState; clockMs: number }) {
+  const live = state.source.mode === "live";
+  const player = useSpotifyPlayer(live);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [thanks, setThanks] = useState<"accept" | "skip" | null>(null);
+  const [sending, setSending] = useState<"accept" | "skip" | null>(null);
+  const canControl = live && player.status === "ready" && !busy;
+  const canFeedback = live && !!state.decision && !busy;
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await action();
+    } catch (error) {
+      setNotice(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const togglePlay = () =>
+    run(async () => {
+      // Pause/resume in place; only start a track when nothing is loaded yet.
+      if (!(await player.toggle())) await playerCommand("play");
+    });
+
+  const feedback = (kind: "accept" | "skip") =>
+    run(async () => {
+      setSending(kind);
+      try {
+        const position = await player.position();
+        await sendFeedback(kind, position?.positionMs, position?.isPlaying);
+      } finally {
+        setSending(null);
+      }
+      setThanks(kind);
+      window.setTimeout(() => setThanks(null), 1400);
+    });
+
+  const feedbackLabel = (kind: "accept" | "skip", label: string) =>
+    sending === kind ? "送信中…" : thanks === kind ? "ありがとう" : label;
+
   const tension = state.tension;
   const status = tension?.measurement_status ?? "not_started";
   const measuring = status === "valid" || status === "degraded";
@@ -65,7 +140,11 @@ export function Cockpit({ state, clockMs }: { state: UiState; clockMs: number })
         </div>
         <div className="track-copy">
           <h1 id="now-title">{playback?.title ?? "音楽を選んでいます"}</h1>
-          <p>{playback?.artist ?? (state.decision ? "まもなく再生します" : "状態に合う音楽を準備しています")}</p>
+          <p>{playback?.artist ?? (state.decision
+              ? state.decision.autoplay === false
+                ? "おすすめから選んで再生できます"
+                : "まもなく再生します"
+              : "状態に合う音楽を準備しています")}</p>
         </div>
         <div className="progress" aria-label="再生位置">
           <div className="progress-track">
@@ -76,13 +155,37 @@ export function Cockpit({ state, clockMs }: { state: UiState; clockMs: number })
             <span>{playback ? formatMs(playback.duration_ms) : "--:--"}</span>
           </div>
         </div>
-        <div className="player-controls" aria-label="再生コントロール（M2 で接続）">
-          <button type="button" className="control" disabled aria-label="前の曲">⏮</button>
-          <button type="button" className="control primary" disabled aria-label={playback?.is_playing ? "一時停止" : "再生"}>
+        {live && <PlayerBanner player={player} />}
+        <div className="player-controls" aria-label="再生コントロール">
+          <button
+            type="button"
+            className="control"
+            disabled={!canControl}
+            aria-label="前の曲"
+            onClick={() => run(() => playerCommand("previous"))}
+          >
+            ⏮
+          </button>
+          <button
+            type="button"
+            className="control primary"
+            disabled={!canControl}
+            aria-label={playback?.is_playing ? "一時停止" : "再生"}
+            onClick={togglePlay}
+          >
             {playback?.is_playing ? "❚❚" : "▶"}
           </button>
-          <button type="button" className="control" disabled aria-label="次の曲">⏭</button>
+          <button
+            type="button"
+            className="control"
+            disabled={!canControl}
+            aria-label="次の曲"
+            onClick={() => run(() => playerCommand("next"))}
+          >
+            ⏭
+          </button>
         </div>
+        {notice && <p className="player-notice" role="status">{notice}</p>}
         {current?.why && <p className="why">「{current.why}」</p>}
         {state.decision?.degraded && <p className="why muted">いつもの音楽を流しています</p>}
       </section>
@@ -110,9 +213,13 @@ export function Cockpit({ state, clockMs }: { state: UiState; clockMs: number })
           <strong>この選曲はいかがですか？</strong>
           <span>あなたの反応を、次の選曲に活かします。</span>
         </div>
-        <div className="feedback-actions" title="フィードバックの送信は M2 で接続します">
-          <button type="button" disabled>心地よい</button>
-          <button type="button" disabled>別の曲へ</button>
+        <div className="feedback-actions" title={live ? undefined : "リプレイ中は送信しません"}>
+          <button type="button" disabled={!canFeedback} onClick={() => feedback("accept")}>
+            {feedbackLabel("accept", "心地よい")}
+          </button>
+          <button type="button" disabled={!canFeedback} onClick={() => feedback("skip")}>
+            {feedbackLabel("skip", "別の曲へ")}
+          </button>
         </div>
       </section>
     </main>

@@ -70,8 +70,12 @@ export interface Decision {
   rule_hits?: string[];
   recommendations: Recommendation[];
   playback_track_id?: string | null;
+  playback_action?: "play" | "pause" | "switch" | "none" | null;
+  autoplay?: boolean;
   degraded?: boolean;
-  // True when only the trimmed /player/latest-recommendations view was available.
+  // Set when the operator triggered it from a preset.
+  preset?: string | null;
+  // M1 scenarios only: the trimmed /player/latest-recommendations view.
   partial?: boolean;
 }
 
@@ -135,7 +139,7 @@ export interface UiState {
   playback: Playback | null;
   intervention: Intervention | null;
   transitions: Transition[];
-  feedback: Record<string, unknown>[];
+  feedback: FeedbackEntry[];
   health: { services: Record<string, ServiceHealth> } | null;
   stage: Stage;
   caption: string | null;
@@ -149,4 +153,25 @@ export interface ScenarioSummary {
   default_speed: number | null;
   file: string;
   error: string | null;
+}
+
+export interface FeedbackEntry {
+  context_id: string;
+  kind: "accept" | "skip" | "manual_change";
+  source?: "manual" | "auto";
+  track_id?: string | null;
+  observe_at_sec?: number;
+  result?: string;
+}
+
+export interface PresetInfo {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface UiConfig {
+  driver_id: string;
+  spotify_login_url: string;
+  presets: PresetInfo[];
 }

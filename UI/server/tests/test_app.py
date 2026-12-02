@@ -88,3 +88,41 @@ def test_sse_format() -> None:
     text = format_sse(env)
     assert text.startswith("data: ") and text.endswith("\n\n")
     assert json.loads(text[len("data: "):])["data"]["stage"] == "sensing"
+
+
+def test_config_lists_presets_and_login(scenarios_dir: Path, tmp_path: Path) -> None:
+    with make_client(scenarios_dir, tmp_path) as client:
+        config = client.get("/ui/config").json()
+        assert [p["id"] for p in config["presets"]] == [
+            "stress_high_calm_down",
+            "fatigue_high_refresh_up",
+            "continuous_drive_long_refresh_up",
+            "unsafe_scene_recommend_only",
+        ]
+        assert "/poc/music/player/login?" in config["spotify_login_url"]
+        assert "return_url=" in config["spotify_login_url"]
+
+
+def test_operations_are_refused_in_replay(scenarios_dir: Path, tmp_path: Path) -> None:
+    with make_client(scenarios_dir, tmp_path) as client:
+        for path, body in [
+            ("/ui/actions/trigger", {"preset": "stress_high_calm_down"}),
+            ("/ui/actions/reset", {}),
+            ("/ui/feedback", {"kind": "accept"}),
+            ("/ui/player/command", {"command": "play"}),
+        ]:
+            response = client.post(path, json=body)
+            assert response.status_code == 409, path
+            assert response.json()["detail"] == "replay_mode"
+        report = client.post(
+            "/ui/playback-state", json={"device_id": "d", "ready": True, "track_id": "t"}
+        )
+        assert report.status_code == 202
+        assert report.json()["live"] is False
+        assert client.get("/ui/state").json()["playback"] is None
+
+
+def test_bad_operation_bodies_are_rejected(scenarios_dir: Path, tmp_path: Path) -> None:
+    with make_client(scenarios_dir, tmp_path) as client:
+        assert client.post("/ui/player/command", json={"command": "rewind"}).status_code == 422
+        assert client.post("/ui/feedback", json={"kind": "love"}).status_code == 422

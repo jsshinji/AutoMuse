@@ -53,7 +53,6 @@ export function Explainer({ state, clockMs }: { state: UiState; clockMs: number 
                   <div><dt>雰囲気</dt><dd>{VALENCE[strategy.valence] ?? strategy.valence}</dd></div>
                 </>
               )}
-              {d.partial && <p className="meta">判断の詳細は M2 で表示します（mimamori インターフェース A-1）</p>}
             </dl>
           ) : (
             <p className="placeholder">状態の変化を待っています</p>

@@ -1,16 +1,28 @@
 import { useEffect, useState } from "react";
 
-import { listScenarios, replayCommand, switchToLive, switchToReplay } from "../api";
-import { HEALTH_LABEL, SERVICE_LABEL, formatMs } from "../copy";
-import type { ScenarioSummary, UiState } from "../types";
+import {
+  ApiError,
+  getConfig,
+  listScenarios,
+  replayCommand,
+  resetPlayback,
+  switchToLive,
+  switchToReplay,
+  triggerPreset,
+} from "../api";
+import { HEALTH_LABEL, MODE, SERVICE_LABEL, formatMs } from "../copy";
+import type { ScenarioSummary, UiConfig, UiState } from "../types";
 
 const SPEEDS = [1, 2, 4, 8];
-const PRESETS = [
-  "ストレス → リラックス",
-  "疲労 → リフレッシュ",
-  "長時間運転 → リフレッシュ",
-  "危険シーン（推薦のみ）",
-];
+
+function describeError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.detail === "replay_mode") return "リプレイ中は送信できません。ライブに切り替えてください";
+    if (typeof error.detail === "string") return error.detail;
+    return `mimamori がエラーを返しました（${JSON.stringify(error.detail)}）`;
+  }
+  return (error as Error).message;
+}
 
 export function Operator({ state }: { state: UiState }) {
   const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
@@ -19,7 +31,17 @@ export function Operator({ state }: { state: UiState }) {
   const [loop, setLoop] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [config, setConfig] = useState<UiConfig | null>(null);
+  const [liveResult, setLiveResult] = useState<string | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
   const source = state.source;
+  const live = source.mode === "live";
+
+  useEffect(() => {
+    getConfig()
+      .then(setConfig)
+      .catch((e: Error) => setLiveError(`設定を取得できません: ${e.message}`));
+  }, []);
 
   useEffect(() => {
     listScenarios()
@@ -47,7 +69,35 @@ export function Operator({ state }: { state: UiState }) {
     }
   }
 
+  async function runLive(action: () => Promise<string>, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true);
+    setLiveError(null);
+    setLiveResult("送信中…（mimamori の応答を待っています）");
+    try {
+      setLiveResult(await action());
+    } catch (e) {
+      setLiveResult(null);
+      setLiveError(describeError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const trigger = (id: string, label: string) =>
+    runLive(async () => {
+      const r = await triggerPreset(id);
+      const mode = r.target_effect ? MODE[r.target_effect]?.name ?? r.target_effect : "—";
+      const play = !r.autoplay
+        ? "自動再生なし（推薦のみ）"
+        : r.player_connected
+          ? "車載画面で再生を開始します"
+          : "車載画面のプレーヤーが未接続のため再生しません";
+      return `「${label}」を送信しました：目標 ${mode}、候補 ${r.recommendations} 曲。${play}`;
+    });
+
   const services = state.health?.services ?? {};
+  const decision = state.decision;
 
   return (
     <main className="operator">
@@ -129,12 +179,59 @@ export function Operator({ state }: { state: UiState }) {
 
       <section className="panel">
         <h2>シナリオ起動（ライブ）</h2>
-        <p className="meta">プリセットからの送信は M2 で接続します。</p>
+        <p className="meta">
+          mimamori に判断を依頼します（モック画面の 4 プリセットと同じ内容）。自動再生の判断が出ると、車載画面のプレーヤーで再生します。
+        </p>
         <div className="preset-grid">
-          {PRESETS.map((p) => (
-            <button key={p} type="button" disabled>{p}</button>
+          {(config?.presets ?? []).map((p) => (
+            <button key={p.id} type="button" disabled={busy || !live} onClick={() => trigger(p.id, p.label)}>
+              {p.label}
+              <small>{p.description}</small>
+            </button>
           ))}
         </div>
+        <div className="row">
+          <button
+            type="button"
+            disabled={busy || !live}
+            onClick={() =>
+              runLive(async () => {
+                const r = await resetPlayback();
+                return r.paused ? "再生を止めました" : "プレーヤーが未接続のため、観測だけを終了しました";
+              }, "再生を止めて待機状態に戻します。")
+            }
+          >
+            再生を止めて待機に戻す
+          </button>
+        </div>
+        {!live && <p className="meta">リプレイ中は送信できません。</p>}
+        {liveResult && <p className="result" role="status">{liveResult}</p>}
+        {liveError && <p className="error" role="alert">{liveError}</p>}
+        {decision && (
+          <p className="result">
+            直近の判断：{decision.context_id}／{decision.target_effect ? MODE[decision.target_effect]?.name : "—"}
+            {decision.autoplay === false ? "（推薦のみ）" : ""}
+          </p>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>Spotify</h2>
+        <p className="meta">
+          車載画面を開いて「音楽を有効にする」を押すと、そのブラウザが再生デバイスになります。Premium のアカウントが必要です。
+        </p>
+        <div className="row">
+          {config && (
+            <a href={config.spotify_login_url} target="_blank" rel="noreferrer">
+              Spotify にログイン（{config.driver_id}）
+            </a>
+          )}
+        </div>
+        <p className="meta">
+          ログイン：{services.spotify ? HEALTH_LABEL[services.spotify.status] : "確認中"}
+          ／プレーヤー：{services.player ? HEALTH_LABEL[services.player.status] : "確認中"}
+          {state.playback?.title ? `／再生中：${state.playback.title}` : ""}
+        </p>
       </section>
 
       <section className="panel">

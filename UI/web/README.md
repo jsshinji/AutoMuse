@@ -1,6 +1,6 @@
 # web/ — 前端
 
-> 状态（2026-12-02）：**M1**。三个画面已能用回放场景完整运行；播放控制、反馈、预设触发显示为禁用，在 M2 接入。技术栈见 [ADR 0003](../docs/decisions/0003-frontend-stack.md)。
+> 状态（2026-12-02）：**M2**。三个画面可用回放场景完整运行；实时模式下车载屏用 Spotify Web Playback SDK 播放并发送反馈，操作员控制台可触发预设。技术栈见 [ADR 0003](../docs/decisions/0003-frontend-stack.md)。
 
 一个单页应用，三个路由共用一条事件流（`/ui/events`）：
 
@@ -42,6 +42,7 @@ src/
 ├── types.ts           事件与状态的类型（与 server/src/tan_ui/events.py、state.py 对应）
 ├── state.ts           事件折叠规则（与 server 的 state.py 一致）
 ├── useUiEvents.ts     SSE 订阅；回放时钟
+├── useSpotifyPlayer.ts  车载屏的 Spotify SDK：连接、上报播放状态、就地暂停 / 继续
 ├── api.ts             BFF 接口调用
 ├── copy.ts            画面文案（日文）与等级、模式的映射
 ├── theme.ts           主题

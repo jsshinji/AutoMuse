@@ -31,7 +31,7 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | 操作代理 | 执行操作员控制台的操作：发送场景请求、播放控制、切换来源、重置 | 不绕过 mimamori 的规则和策略 |
 | 前端 | 三个画面，只消费事件、只调用 BFF | 不直接调用 TAN_tension 和 recommender |
 
-播放由车载屏所在浏览器中的 Spotify Web Playback SDK 执行，与现有播放器测试页的做法相同：令牌从 mimamori 的 `/poc/music/player/token` 获取，播放命令走 mimamori 的 `/poc/music/playback/execute`。
+播放由车载屏所在浏览器中的 Spotify Web Playback SDK 执行，与现有播放器测试页的做法相同：令牌从 mimamori 的 `/poc/music/player/token` 获取，播放命令走 mimamori 的 `/poc/music/playback/execute`。车载屏只和 BFF 通信：令牌经 BFF 的 `/ui/player/token` 转发，播放命令由 BFF 用车载屏上报的设备 ID 发给 mimamori（M2 实现，见 §3.4、§6）。
 
 ## 2. 端口
 
@@ -73,12 +73,12 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | 类型 | 来源接口（实时） | 产生时机 | `data` 的主要字段 |
 |---|---|---|---|
 | `tension.snapshot` | TAN_tension `GET /api/v1/driver-state/latest` | 每次轮询（约 1 秒） | `measurement_status`、`au_level`、`rri_level`、`rri_value`、`fusion_level`、`confidence`、`age_sec`、`reasons` |
-| `decision.created` | 操作代理发出的 `POST /poc/music/decision` 的响应；或 `GET /poc/music/decision/latest`（需新增，见 §5） | 出现新的 `context_id` | `context_id`、`event_type`、`target_effect`、`reason[]`、`confidence`、`music_strategy`、`rule_hits[]`、`recommendations[]`、`degraded` |
+| `decision.created` | 操作代理发出的 `POST /poc/music/decision` 的响应；或轮询 `GET /poc/music/decision/latest`（接口 A-1，见 §5） | 出现新的 `context_id` | `context_id`、`event_type`（仅预设触发时有）、`preset`、`target_effect`、`reason[]`、`confidence`、`music_strategy`、`rule_hits[]`、`recommendations[]`、`playback_track_id`、`playback_action`、`autoplay`、`degraded` |
 | `playback.state` | 车载屏浏览器中的 Spotify SDK 上报给 BFF；回放时来自场景文件 | 曲目变化、播放/暂停、每 5 秒一次进度 | `track_id`、`title`、`artist`、`image_url`、`is_playing`、`position_ms`、`duration_ms` |
 | `intervention.updated` | mimamori `GET /poc/music/intervention/active` | 字段有变化时 | `enabled`、`active`、`shadow`、`state`、`target_effect`、`target_low`、`target_high`、`attempt_no`、`max_attempts`、`baseline_fusion_mean`、`current_fusion_mean`、`started_at_utc`、`deadline_at_utc`、`end_reason` |
 | `intervention.transition` | mimamori `GET /poc/music/intervention/{id}/transitions` | 出现新的状态转移记录 | `event_type`、`from_state`、`to_state`、`suggested_action`、`evaluation_result`、`current_distance`、`attempt_no`、`occurred_at_utc` |
-| `feedback.sent` | 车载屏的反馈按钮经 BFF 转发到 `POST /poc/music/observation/ingest` | 用户点击 | `context_id`、`kind`（`accept` / `skip`） |
-| `system.health` | TAN_tension、mimamori、recommender 的 `/healthz`；mimamori 的观测状态与介入开关（Spotify 令牌状态在 M2 加入） | 每 10 秒，实时与回放都运行 | `services.<名称>`：`status`（`ok` / `degraded` / `off` / `down`）、`detail` |
+| `feedback.sent` | 车载屏的反馈按钮，或 BFF 的自动观测，经 BFF 转发到 `POST /poc/music/observation/ingest` 成功后 | 用户点击；自动观测的 30 秒 / 120 秒检查点 | `context_id`、`kind`（`accept` / `skip` / `manual_change`）、`source`（`manual` / `auto`）、`track_id`、`observe_at_sec`、`result` |
+| `system.health` | TAN_tension、mimamori、recommender 的 `/healthz`；mimamori 的观测状态与介入开关；Spotify 登录（mimamori `/player/token` 的状态码，不保存令牌）；车载屏的播放器（BFF 根据上报判断） | 每 10 秒，实时与回放都运行 | `services.<名称>`：`status`（`ok` / `degraded` / `off` / `down`）、`detail` |
 | `source.changed` | BFF 自身 | 切换实时 / 回放、暂停 / 继续、改变倍速 | `source`（同信封）、`reset`（为 `true` 时画面清空状态） |
 | `demo.stage` | 回放器（来自场景文件中的标记）；实时时由 BFF 根据事件推断 | 进入流程的某一段 | `stage`：`idle` / `sensing` / `deciding` / `recommending` / `playing` / `verifying` / `done`；`caption`（可选） |
 | `clock.tick` | 回放器 | 回放中每 1 秒（墙上时间）一次；结束时带 `ended: true` | 无（只推进回放时钟，让倒计时连续变化） |
@@ -87,7 +87,7 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 字段的取值与 mimamori 的模型一致：
 
 - `measurement_status`：`not_started` / `waiting` / `valid` / `degraded` / `stale` / `stopped`（TAN_tension v1 契约）。另有 UI 自己的 `unreachable`：BFF 连不上 TAN_tension 时发出一次（附 `error`），恢复后回到契约中的值。
-- `decision.created` 在 M1 来自 `/poc/music/player/latest-recommendations`，只有 `context_id`、`target_effect`、`recommendations`、`playback_track_id`，并带 `partial: true`；接口 A-1 完成后改为完整的判断结果。
+- `decision.created` 在 M1 来自 `/poc/music/player/latest-recommendations`，带 `partial: true`；M2 起来自接口 A-1，是完整的判断结果。`partial` 只可能出现在旧的场景文件中。
 - `target_effect`：`calm_down` / `refresh_up`。
 - 介入状态 `state`：活动中为 `idle` / `selecting` / `playing` / `evaluating` / `verifying` / `suspended`，结束为 `completed` / `cancelled` / `abandoned` / `handoff` / `failed`（`mimamori/backend/app/services/intervention/state_machine.py`）。
 
@@ -107,11 +107,16 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 | `POST /ui/actions/source` | 操作员控制台 | `{mode: "live"}` 或 `{mode: "replay", scenario, speed?, loop?}`；场景不存在时返回 404，并保持当前来源 | M1 |
 | `POST /ui/actions/replay` | 操作员控制台 | `{command: "pause" / "resume" / "restart" / "speed", speed?}`；非回放模式时返回 409 | M1 |
 | `GET /healthz` | 启动脚本、监控 | BFF 自身是否存活 | M1 |
-| `POST /ui/playback-state` | 车载屏 | 上报 Spotify SDK 的播放状态，BFF 转成 `playback.state` | M2 |
-| `POST /ui/feedback` | 车载屏 | 反馈按钮，转发到 mimamori 的 `/observation/ingest` | M2 |
-| `POST /ui/actions/trigger` | 操作员控制台 | 按预设触发场景 | M2 |
-| `POST /ui/actions/reset` | 操作员控制台 | 停止播放，回到待机 | M2 |
+| `GET /ui/config` | 车载屏、操作员控制台 | 预设列表、`driver_id`、Spotify 登录链接（mimamori 的 `/player/login`，登录后回到 `/operator`） | M2 |
+| `GET /ui/player/token` | 车载屏 | 转发 mimamori 的 `/player/token`，给 Spotify SDK 用。未登录 404（`spotify_not_logged_in`），权限不足 409 | M2 |
+| `POST /ui/playback-state` | 车载屏 | 上报 SDK 的设备（`device_id`、`ready`）和播放状态。实时时有曲目则转成 `playback.state`；回放时只记录设备。返回 202 | M2 |
+| `POST /ui/player/command` | 车载屏 | `{command: "play" / "pause" / "next" / "previous", track_id?}`。BFF 用上报的设备 ID 调 mimamori 的 `/playback/execute`；`next` 先发 `/playback/observation/stop`（`user_skip`），与播放器测试页相同 | M2 |
+| `POST /ui/feedback` | 车载屏 | `{kind: "accept" / "skip", position_ms?, is_playing?}`，按播放位置选 30 / 120 秒检查点，转发到 `/observation/ingest`；`skip` 记录后切到下一首 | M2 |
+| `POST /ui/actions/trigger` | 操作员控制台 | `{preset}`，见 §6 | M2 |
+| `POST /ui/actions/reset` | 操作员控制台 | 暂停播放，并以 `stopped` 结束观测会话，回到待机 | M2 |
 | `POST /ui/actions/recording` | 操作员控制台 | 开始 / 停止录制 | M4 |
+
+M2 的操作接口只在实时模式下有效，回放时返回 409（`replay_mode`），什么都不发给 mimamori。车载屏播放器未连接时，需要设备的操作返回 409（`player_not_connected`）。mimamori 返回错误时 BFF 返回 502，并附上 mimamori 的状态码和说明。
 
 请求和响应的完整格式以运行中 BFF 的 `/openapi.json`（`/docs`）为准。
 
@@ -134,7 +139,7 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 
 | 编号 | 接口 | 用途 | 现状 | 优先级 |
 |---|---|---|---|---|
-| A-1 | `GET /poc/music/decision/latest`（可带 `context_id`） | 由 tension bridge 触发的推荐，也能在讲解屏显示判断理由、规则命中、音乐策略 | `/player/latest-recommendations` 只返回 `target_effect` 和推荐列表；完整的 `MusicDecisionResponse` 已保存在 `music_recommendation_snapshot`，只是没有对外提供 | MVP |
+| A-1 | `GET /poc/music/decision/latest`（可带 `context_id`） | 由 tension bridge 触发的推荐，也能在讲解屏显示判断理由、规则命中、音乐策略 | **已实现（2026-12-02）**：返回保存的 `MusicDecisionResponse` 全体，查找顺序与 `/player/latest-recommendations` 相同（数据库优先，内存中的最新一件作后备），无记录时 404。测试 `mimamori/test/test_decision_latest_api.py` | MVP |
 | A-2 | 推荐项增加检索来源（歌词 / 音频）和重排前后的名次 | 讲解屏 E-8 | `Recommendation` 模型没有这些字段；recommender 侧的检索快照中有相关信息，需要先确认契约 | 后续 |
 
 接口契约模型在 mimamori 和 recommender 中各有一份（见仓库根目录 README），A-2 若涉及 recommender 的响应，两边都要改。
@@ -157,11 +162,16 @@ mimamori    (18080) ──►│ 采集器 ─┼─► 事件总线 ─► SSE 
 BFF：用预设生成 MusicDecisionRequest（逻辑移植自 mock_event_trigger_ui.py）
 BFF ──POST /poc/music/decision──► mimamori ──► recommender
 BFF ◄── MusicDecisionResponse ──  发出 decision.created
-车载屏收到 decision.created，若 playback_action.autoplay 为 true，经 SDK 开始播放
+BFF：若 playback_action 为 play 且 autoplay 为 true，且车载屏播放器已连接，
+     ──POST /poc/music/playback/execute（车载屏的设备）──► mimamori ──► Spotify
 mimamori 的观测与介入循环（若已开启）接管后续，BFF 通过轮询发出 intervention.* 事件
 ```
 
-预设请求的生成逻辑从 `mimamori/backend/tools/mock_event_trigger_ui.py` 移植到 BFF。BFF 不能导入 mimamori 的代码，因此请求格式以 `mimamori/docs/contracts/music_decision_request.schema.json` 校验。
+预设请求的生成逻辑从 `mimamori/backend/tools/mock_event_trigger_ui.py` 移植到 BFF（`UI/server/src/tan_ui/presets.py`）。BFF 不能导入 mimamori 的代码，因此测试中以 `mimamori/docs/contracts/music_decision_request.schema.json` 校验请求格式。
+
+**自动播放由 BFF 负责**（M2）。mimamori 只做判断，不发起首曲播放；以前由播放器测试页（`autoplay=1`）发起。现在 BFF 在出现新的判断时发起，无论判断来自预设还是 tension bridge（通过轮询 A-1 得知）。BFF 启动或切回实时后看到的第一个判断视为历史，不自动播放，避免重启时播放几小时前的推荐。
+
+**自动观测也由 BFF 负责**（M2）。mimamori 的 `AUTO_OBSERVATION_ENABLED` 为 true 时，BFF 在每次播放后的 30 秒和 120 秒，按车载屏上报的播放状态发送 `accept` / `skip` / `manual_change`（`source: auto`），规则与播放器测试页相同：驾驶员已在该检查点回答过的不再发送；新的播放取消前一次的计时。
 
 ## 7. 运行与部署
 

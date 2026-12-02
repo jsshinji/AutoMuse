@@ -63,7 +63,7 @@ export function reduce(state: UiState, env: Envelope): UiState {
       next.transitions = [...next.transitions, data];
       break;
     case "feedback.sent":
-      next.feedback = [...next.feedback, data].slice(-20);
+      next.feedback = [...next.feedback, data as unknown as UiState["feedback"][number]].slice(-20);
       break;
     case "system.health":
       next.health = data as unknown as UiState["health"];

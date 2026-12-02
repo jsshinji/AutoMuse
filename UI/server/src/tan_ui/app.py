@@ -1,18 +1,20 @@
-"""FastAPI app: the SSE event stream, state, source control and the built web app."""
+"""FastAPI app: the SSE event stream, state, source control, operations and the web app."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from tan_ui.actions import ActionError, PlayerController
 from tan_ui.bus import EventBus
 from tan_ui.events import Envelope
 from tan_ui.live import HealthMonitor
@@ -38,8 +40,44 @@ class ReplayCommand(BaseModel):
     speed: float | None = Field(default=None, gt=0, le=64)
 
 
+class PlaybackReport(BaseModel):
+    """What the cockpit's Spotify SDK sees. Track fields are absent until something loads."""
+
+    device_id: str | None = None
+    ready: bool = False
+    track_id: str | None = None
+    title: str | None = None
+    artist: str | None = None
+    image_url: str | None = None
+    is_playing: bool = False
+    position_ms: int = Field(default=0, ge=0)
+    duration_ms: int = Field(default=0, ge=0)
+
+
+class PlayerCommand(BaseModel):
+    command: Literal["play", "pause", "next", "previous"]
+    track_id: str | None = None
+
+
+class FeedbackRequest(BaseModel):
+    kind: Literal["accept", "skip"]
+    position_ms: int | None = Field(default=None, ge=0)
+    is_playing: bool | None = None
+
+
+class TriggerRequest(BaseModel):
+    preset: str
+
+
 def format_sse(env: Envelope) -> str:
     return f"data: {env.model_dump_json()}\n\n"
+
+
+async def _run(action: Awaitable[dict[str, Any]]) -> dict[str, Any]:
+    try:
+        return await action
+    except ActionError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
 
 def create_app(
@@ -47,11 +85,21 @@ def create_app(
     *,
     clock: Clock | None = None,
     start_health: bool = True,
+    mimamori_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     bus = EventBus(fusion_history_sec=settings.fusion_history_sec)
-    manager = SourceManager(bus, settings, clock=clock)
-    health = HealthMonitor(bus, settings)
+    player = PlayerController(
+        bus,
+        settings,
+        httpx.AsyncClient(
+            base_url=settings.mimamori_base_url,
+            timeout=settings.mimamori_timeout_ms / 1000.0,
+            transport=mimamori_transport,
+        ),
+    )
+    manager = SourceManager(bus, settings, clock=clock, on_decision=player.on_decision)
+    health = HealthMonitor(bus, settings, extra=player.player_health)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -69,16 +117,22 @@ def create_app(
             yield
         finally:
             await manager.stop()
+            await player.aclose()
             if start_health:
                 await health.stop()
 
     app = FastAPI(title="TAN UI server", lifespan=lifespan)
     app.state.bus = bus
     app.state.manager = manager
+    app.state.player = player
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/ui/config")
+    async def config() -> dict[str, Any]:
+        return player.config()
 
     @app.get("/ui/state")
     async def get_state() -> dict[str, Any]:
@@ -123,6 +177,7 @@ def create_app(
                 await manager.use_replay(body.scenario, speed=body.speed, loop=body.loop)
             except ScenarioError as exc:
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
+            player.cancel_auto_observation()
         return {"source": bus.state.source.model_dump()}
 
     @app.post("/ui/actions/replay")
@@ -142,6 +197,41 @@ def create_app(
                     raise HTTPException(status_code=422, detail="speed is required")
                 replay.set_speed(body.speed)
         return {"source": bus.state.source.model_dump()}
+
+    @app.post("/ui/actions/trigger")
+    async def trigger(body: TriggerRequest) -> dict[str, Any]:
+        return await _run(player.trigger(body.preset))
+
+    @app.post("/ui/actions/reset")
+    async def reset() -> dict[str, Any]:
+        return await _run(player.reset())
+
+    @app.get("/ui/player/token")
+    async def player_token() -> dict[str, Any]:
+        return await _run(player.token())
+
+    @app.post("/ui/player/command")
+    async def player_command(body: PlayerCommand) -> dict[str, Any]:
+        match body.command:
+            case "play":
+                return await _run(player.play(body.track_id))
+            case "pause":
+                return await _run(player.pause())
+            case "next":
+                return await _run(player.step(1))
+            case "previous":
+                return await _run(player.step(-1))
+
+    @app.post("/ui/playback-state", status_code=202)
+    async def playback_state(body: PlaybackReport) -> dict[str, Any]:
+        player.report(body.model_dump())
+        return {"accepted": True, "live": bus.state.source.mode == "live"}
+
+    @app.post("/ui/feedback")
+    async def feedback(body: FeedbackRequest) -> dict[str, Any]:
+        return await _run(
+            player.feedback(body.kind, position_ms=body.position_ms, is_playing=body.is_playing)
+        )
 
     _mount_web(app, settings.web_dist_dir)
     return app

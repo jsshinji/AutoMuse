@@ -1,7 +1,8 @@
 """Live source: polls TAN_tension and mimamori and turns changes into UI events.
 
-Read-only towards both services. Nothing here triggers a decision, playback or
-intervention.
+Read-only towards both services. The one thing it hands on is a new decision, to
+``on_decision`` (the player controller), which starts playback when mimamori
+said to autoplay -- the job the old player test page did with ``autoplay=1``.
 """
 
 from __future__ import annotations
@@ -22,6 +23,10 @@ logger = logging.getLogger(__name__)
 ACTIVE_INTERVENTION_STATES = frozenset(
     {"idle", "selecting", "playing", "evaluating", "verifying", "suspended"}
 )
+
+# Called with a decision.created payload and whether it is new since this source
+# started (the first one seen is whatever mimamori last stored, maybe hours old).
+DecisionHook = Callable[[dict[str, Any], bool], Awaitable[None]]
 
 
 async def poll_forever(
@@ -78,6 +83,30 @@ def map_tension_snapshot(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def map_decision(
+    body: dict[str, Any], *, event_type: str | None = None, preset: str | None = None
+) -> dict[str, Any]:
+    """mimamori ``MusicDecisionResponse`` -> ``decision.created`` data."""
+    decision = body.get("decision") or {}
+    playback = body.get("playback_action") or {}
+    trace = body.get("trace") or {}
+    return {
+        "context_id": body.get("context_id"),
+        "event_type": event_type,
+        "preset": preset,
+        "target_effect": decision.get("target_effect"),
+        "reason": decision.get("reason") or [],
+        "confidence": decision.get("confidence"),
+        "music_strategy": body.get("music_strategy"),
+        "rule_hits": trace.get("rule_hits") or [],
+        "recommendations": body.get("recommendations") or [],
+        "playback_track_id": playback.get("track_id"),
+        "playback_action": playback.get("action"),
+        "autoplay": bool(playback.get("autoplay")),
+        "degraded": bool(body.get("degraded")),
+    }
+
+
 class TensionCollector:
     def __init__(self, bus: EventBus, client: httpx.AsyncClient) -> None:
         self.bus = bus
@@ -112,13 +141,21 @@ class TensionCollector:
 
 
 class MimamoriCollector:
-    def __init__(self, bus: EventBus, client: httpx.AsyncClient, api_prefix: str) -> None:
+    def __init__(
+        self,
+        bus: EventBus,
+        client: httpx.AsyncClient,
+        api_prefix: str,
+        on_decision: DecisionHook | None = None,
+    ) -> None:
         self.bus = bus
         self.client = client
         self.prefix = api_prefix.rstrip("/")
+        self.on_decision = on_decision
         self._last_intervention: dict[str, Any] | None = None
         self._seen_transitions: dict[str, int] = {}
-        self._last_context_id: str | None = None
+        # Set after the first successful decision poll: what exists then is history.
+        self._baseline_taken = False
 
     async def poll_once(self) -> None:
         await self._poll_intervention()
@@ -184,27 +221,23 @@ class MimamoriCollector:
         return {"state": last.get("to_state"), "end_reason": last.get("reason")}
 
     async def _poll_decision(self) -> None:
-        # Until mimamori offers GET /decision/latest (architecture §5, A-1) this is
-        # the trimmed view: no rule hits, reasons or music strategy.
-        response = await self.client.get(f"{self.prefix}/player/latest-recommendations")
+        # Interface A-1 (architecture §5): the whole stored decision.
+        response = await self.client.get(f"{self.prefix}/decision/latest")
+        fresh = self._baseline_taken
         if response.status_code == 404:
+            self._baseline_taken = True
             return
         response.raise_for_status()
-        body = response.json()
-        context_id = body.get("context_id")
-        if not context_id or context_id == self._last_context_id:
+        self._baseline_taken = True
+        data = map_decision(response.json())
+        context_id = data["context_id"]
+        current = (self.bus.state.decision or {}).get("context_id")
+        # A decision the operator triggered is already on the bus.
+        if not context_id or context_id == current:
             return
-        self._last_context_id = context_id
-        self.bus.publish(
-            "decision.created",
-            {
-                "context_id": context_id,
-                "target_effect": body.get("target_effect"),
-                "recommendations": body.get("recommendations") or [],
-                "playback_track_id": body.get("playback_track_id"),
-                "partial": True,
-            },
-        )
+        self.bus.publish("decision.created", data)
+        if self.on_decision is not None:
+            await self.on_decision(data, fresh)
 
 
 def infer_stage(state: Any) -> str:
@@ -228,9 +261,12 @@ def infer_stage(state: Any) -> str:
 
 
 class LiveSource:
-    def __init__(self, bus: EventBus, settings: Settings) -> None:
+    def __init__(
+        self, bus: EventBus, settings: Settings, on_decision: DecisionHook | None = None
+    ) -> None:
         self.bus = bus
         self.settings = settings
+        self.on_decision = on_decision
         self._tasks: list[asyncio.Task[None]] = []
         self._clients: list[httpx.AsyncClient] = []
 
@@ -243,11 +279,14 @@ class LiveSource:
         timeout = self.settings.http_timeout_ms / 1000.0
         tension_client = httpx.AsyncClient(base_url=self.settings.tension_base_url, timeout=timeout)
         mimamori_client = httpx.AsyncClient(
-            base_url=self.settings.mimamori_base_url, timeout=timeout
+            base_url=self.settings.mimamori_base_url,
+            timeout=self.settings.mimamori_timeout_ms / 1000.0,
         )
         self._clients = [tension_client, mimamori_client]
         tension = TensionCollector(self.bus, tension_client)
-        mimamori = MimamoriCollector(self.bus, mimamori_client, self.settings.mimamori_api_prefix)
+        mimamori = MimamoriCollector(
+            self.bus, mimamori_client, self.settings.mimamori_api_prefix, self.on_decision
+        )
 
         async def tension_then_stage() -> None:
             await tension.poll_once()
@@ -284,9 +323,16 @@ class LiveSource:
 class HealthMonitor:
     """Checks the real services in either mode, so the operator knows when live is usable."""
 
-    def __init__(self, bus: EventBus, settings: Settings) -> None:
+    def __init__(
+        self,
+        bus: EventBus,
+        settings: Settings,
+        extra: Callable[[], dict[str, dict[str, Any]]] | None = None,
+    ) -> None:
         self.bus = bus
         self.settings = settings
+        # Statuses the service knows by itself (the cockpit's player), merged in.
+        self.extra = extra
         self._task: asyncio.Task[None] | None = None
         self._client: httpx.AsyncClient | None = None
 
@@ -313,16 +359,27 @@ class HealthMonitor:
             "recommender": f"{s.recommender_base_url}/healthz",
             "observation": f"{s.mimamori_base_url}{prefix}/playback/observation/status",
             "intervention": f"{s.mimamori_base_url}{prefix}/intervention/active",
+            "spotify": f"{s.mimamori_base_url}{prefix}/player/token",
         }
         results = await asyncio.gather(*(self._check(name, url) for name, url in checks.items()))
-        self.bus.publish("system.health", {"services": dict(results)})
+        services = dict(results)
+        if self.extra is not None:
+            services.update(self.extra())
+        self.bus.publish("system.health", {"services": services})
 
     async def _check(self, name: str, url: str) -> tuple[str, dict[str, Any]]:
         assert self._client is not None
+        # The token check waits on the recommender (and its fallback) inside mimamori.
+        timeout = self.settings.mimamori_timeout_ms / 1000.0 if name == "spotify" else None
         try:
-            response = await self._client.get(url)
+            if timeout is None:
+                response = await self._client.get(url)
+            else:
+                response = await self._client.get(url, timeout=timeout)
         except Exception as exc:  # noqa: BLE001 - any failure means unreachable
             return name, {"status": "down", "detail": type(exc).__name__}
+        if name == "spotify":
+            return name, _spotify_status(response)
         if response.status_code != 200:
             return name, {"status": "down", "detail": f"HTTP {response.status_code}"}
         if name in {"observation", "intervention"}:
@@ -332,3 +389,14 @@ class HealthMonitor:
             if name == "observation" and not body.get("running"):
                 return name, {"status": "degraded", "detail": "not running"}
         return name, {"status": "ok", "detail": None}
+
+
+def _spotify_status(response: httpx.Response) -> dict[str, Any]:
+    """mimamori's /player/token, read for its status only (the token is not kept)."""
+    if response.status_code == 200:
+        return {"status": "ok", "detail": None}
+    if response.status_code == 404:
+        return {"status": "off", "detail": "not logged in"}
+    if response.status_code == 409:
+        return {"status": "degraded", "detail": "missing playback scopes"}
+    return {"status": "down", "detail": f"HTTP {response.status_code}"}

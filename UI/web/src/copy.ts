@@ -62,6 +62,8 @@ export const SERVICE_LABEL: Record<string, string> = {
   recommender: "recommender（推薦）",
   observation: "再生観測ループ",
   intervention: "継続介入ループ",
+  spotify: "Spotify ログイン",
+  player: "車載画面のプレーヤー",
 };
 
 export const HEALTH_LABEL: Record<string, string> = {

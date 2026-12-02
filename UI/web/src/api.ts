@@ -1,28 +1,42 @@
-import type { ScenarioSummary, SourceInfo } from "./types";
+import type { ScenarioSummary, SourceInfo, UiConfig } from "./types";
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: unknown,
+  ) {
+    super(typeof detail === "string" ? detail : `HTTP ${status}`);
+  }
+}
+
+async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
-    let detail = `HTTP ${response.status}`;
+    let detail: unknown = `HTTP ${response.status}`;
     try {
       const json = await response.json();
-      detail = typeof json.detail === "string" ? json.detail : detail;
+      detail = json.detail ?? detail;
     } catch {
       // keep the status text
     }
-    throw new Error(detail);
+    throw new ApiError(response.status, detail);
   }
   return (await response.json()) as T;
 }
 
-export async function listScenarios(): Promise<ScenarioSummary[]> {
-  const response = await fetch("/ui/scenarios");
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as ScenarioSummary[];
+const get = <T>(path: string) => request<T>("GET", path);
+const post = <T>(path: string, body: unknown = {}) => request<T>("POST", path, body);
+
+export function getConfig(): Promise<UiConfig> {
+  return get("/ui/config");
+}
+
+export function listScenarios(): Promise<ScenarioSummary[]> {
+  return get("/ui/scenarios");
 }
 
 export function switchToLive(): Promise<{ source: SourceInfo }> {
@@ -38,4 +52,62 @@ export function replayCommand(
   speed?: number,
 ): Promise<{ source: SourceInfo }> {
   return post("/ui/actions/replay", { command, speed });
+}
+
+export interface TriggerResult {
+  context_id: string;
+  target_effect: string | null;
+  autoplay: boolean;
+  recommendations: number;
+  player_connected: boolean;
+}
+
+export function triggerPreset(preset: string): Promise<TriggerResult> {
+  return post("/ui/actions/trigger", { preset });
+}
+
+export function resetPlayback(): Promise<{ paused: boolean }> {
+  return post("/ui/actions/reset");
+}
+
+// --- the cockpit's player -------------------------------------------------------
+
+export interface PlayerToken {
+  access_token: string;
+  expires_in: number | null;
+  source: string | null;
+}
+
+export function getPlayerToken(): Promise<PlayerToken> {
+  return get("/ui/player/token");
+}
+
+export function playerCommand(command: "play" | "pause" | "next" | "previous", trackId?: string): Promise<unknown> {
+  return post("/ui/player/command", { command, track_id: trackId });
+}
+
+export interface PlaybackReport {
+  device_id: string | null;
+  ready: boolean;
+  track_id?: string;
+  title?: string;
+  artist?: string;
+  image_url?: string | null;
+  is_playing?: boolean;
+  position_ms?: number;
+  duration_ms?: number;
+}
+
+export function reportPlayback(report: PlaybackReport): Promise<unknown> {
+  return post("/ui/playback-state", report);
+}
+
+export interface FeedbackResult {
+  result: string;
+  observe_at_sec: number;
+  next?: string;
+}
+
+export function sendFeedback(kind: "accept" | "skip", positionMs?: number, isPlaying?: boolean): Promise<FeedbackResult> {
+  return post("/ui/feedback", { kind, position_ms: positionMs, is_playing: isPlaying });
 }

@@ -22,7 +22,14 @@ class Settings(BaseSettings):
     mimamori_base_url: str = "http://127.0.0.1:18080"
     mimamori_api_prefix: str = "/poc/music"
     recommender_base_url: str = "http://127.0.0.1:18090"
+    # Polls of TAN_tension and the /healthz checks.
     http_timeout_ms: int = 2000
+    # Everything else sent to mimamori. Its answers wait on the recommender, the
+    # database and the Spotify Web API; without a database an ingest takes ~8 s.
+    mimamori_timeout_ms: int = 15000
+
+    # Whose Spotify login and preferences the cockpit uses (mimamori's default).
+    driver_id: str = "driver_001"
 
     tension_poll_sec: float = 1.0
     mimamori_poll_sec: float = 2.0

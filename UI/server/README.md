@@ -1,12 +1,13 @@
 # server/ — 聚合服务（BFF）
 
-> 状态（2026-12-02）：**M1**。事件模型、SSE、实时采集、回放、来源切换已实现；播放上报、反馈、预设触发、录制尚未实现（见[路线图](../docs/05-roadmap.md)）。设计见 [ADR 0002](../docs/decisions/0002-bff-aggregation.md) 与[架构说明](../docs/02-architecture.md)。
+> 状态（2026-12-02）：**M2**。事件模型、SSE、实时采集、回放、来源切换（M1）；预设触发、播放控制、反馈、自动播放、自动观测（M2）。录制尚未实现（见[路线图](../docs/05-roadmap.md)）。设计见 [ADR 0002](../docs/decisions/0002-bff-aggregation.md) 与[架构说明](../docs/02-architecture.md)。
 
 独立的 FastAPI 服务（uv 项目，默认 `http://127.0.0.1:17870`）：
 
 1. 轮询 TAN_tension、mimamori 的现有接口（只读），整理成统一的 UI 事件，通过 SSE 推给前端；
-2. 回放模式下按时间轴读出场景文件中的事件，前端无需区分实时与回放；
-3. 构建后托管 `../web/dist` 的静态文件。
+2. 代替 Gradio 模拟触发界面和播放器测试页，向 mimamori 发送预设判断、播放命令和反馈（仅实时模式）；
+3. 回放模式下按时间轴读出场景文件中的事件，前端无需区分实时与回放；
+4. 构建后托管 `../web/dist` 的静态文件。
 
 它只通过 HTTP 调用其他服务，不导入 `mimamori/` 或 `recommender/` 的代码，也不读它们的数据库。
 
@@ -38,6 +39,8 @@ uv run python -m tan_ui
 | `UI_TENSION_BASE_URL` | `http://127.0.0.1:18081` | TAN_tension |
 | `UI_MIMAMORI_BASE_URL` / `UI_MIMAMORI_API_PREFIX` | `http://127.0.0.1:18080` / `/poc/music` | mimamori |
 | `UI_RECOMMENDER_BASE_URL` | `http://127.0.0.1:18090` | 只用于状态检查 |
+| `UI_DRIVER_ID` | `driver_001` | Spotify 登录和预设请求使用的驾驶员 ID |
+| `UI_HTTP_TIMEOUT_MS` / `UI_MIMAMORI_TIMEOUT_MS` | `2000` / `15000` | TAN_tension 轮询与 `/healthz` 的超时；发给 mimamori 的其他请求的超时（mimamori 无数据库时 ingest 约需 8 秒） |
 | `UI_TENSION_POLL_SEC` / `UI_MIMAMORI_POLL_SEC` / `UI_HEALTH_POLL_SEC` | `1` / `2` / `10` | 轮询间隔 |
 | `UI_INITIAL_MODE` / `UI_INITIAL_SCENARIO` | `live` / 无 | 启动时的来源。设为 `replay` 并指定场景时，循环回放该场景（离线展会用） |
 | `UI_SCENARIOS_DIR` / `UI_WEB_DIST_DIR` | `../scenarios` / `../web/dist` | 场景目录和前端构建产物 |
@@ -52,6 +55,8 @@ server/
 │   ├── state.py      把事件折叠成当前状态（前端 web/src/state.ts 用同样的规则）
 │   ├── bus.py        事件总线：一个来源进，所有画面出
 │   ├── live.py       实时来源：TAN_tension / mimamori 采集器、阶段推断、服务状态检查
+│   ├── actions.py    对 mimamori 的操作：播放、反馈、预设、自动播放、自动观测
+│   ├── presets.py    4 个预设与判断请求的生成（移植自 mock_event_trigger_ui.py）
 │   ├── replay.py     回放来源：按场景时间轴发出事件，支持倍速、暂停
 │   ├── scenario.py   场景文件的读取与校验
 │   ├── sources.py    实时 / 回放的切换

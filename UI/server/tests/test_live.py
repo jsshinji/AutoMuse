@@ -6,7 +6,13 @@ from typing import Any
 import httpx
 
 from tan_ui.bus import EventBus
-from tan_ui.live import MimamoriCollector, TensionCollector, infer_stage, map_tension_snapshot
+from tan_ui.live import (
+    MimamoriCollector,
+    TensionCollector,
+    infer_stage,
+    map_decision,
+    map_tension_snapshot,
+)
 
 TENSION_PAYLOAD: dict[str, Any] = {
     "schema_version": "1.0",
@@ -86,7 +92,7 @@ class FakeMimamori:
             if rows is None:
                 return httpx.Response(200, json={"result": "not_found", "transitions": []})
             return httpx.Response(200, json={"result": "found", "transitions": rows})
-        if path == "/poc/music/player/latest-recommendations":
+        if path == "/poc/music/decision/latest":
             if self.latest is None:
                 return httpx.Response(404, json={"detail": "none"})
             return httpx.Response(200, json=self.latest)
@@ -128,18 +134,95 @@ async def test_intervention_lifecycle_keeps_final_state_on_screen() -> None:
     assert bus.state.intervention["state"] == "completed"
 
 
+def decision_response(context_id: str, *, autoplay: bool = True) -> dict[str, Any]:
+    """The shape of mimamori's MusicDecisionResponse (GET /decision/latest)."""
+    return {
+        "context_id": context_id,
+        "decision": {
+            "target_effect": "calm_down",
+            "reason": ["stress_score>=0.6"],
+            "confidence": 0.8,
+        },
+        "music_strategy": {
+            "tempo_bpm_range": [60, 85],
+            "energy_level": "low",
+            "valence": "positive",
+            "genre_bias": ["jazz"],
+            "avoid": [],
+        },
+        "recommendations": [
+            {"track_id": "spotify:track:a", "title": "A", "artist": "x", "why": "calm"},
+            {"track_id": "spotify:track:b", "title": "B", "artist": "y", "why": "soft"},
+        ],
+        "playback_action": {
+            "action": "play" if autoplay else "none",
+            "autoplay": autoplay,
+            "track_id": "spotify:track:a",
+        },
+        "degraded": False,
+        "trace": {"rule_hits": ["strategy:x"], "tool_calls": []},
+    }
+
+
+def test_map_decision_keeps_the_explanation() -> None:
+    data = map_decision(decision_response("c1"), event_type="stress_high", preset="p")
+    assert data["context_id"] == "c1"
+    assert data["event_type"] == "stress_high"
+    assert data["preset"] == "p"
+    assert data["reason"] == ["stress_score>=0.6"]
+    assert data["confidence"] == 0.8
+    assert data["music_strategy"]["tempo_bpm_range"] == [60, 85]
+    assert data["rule_hits"] == ["strategy:x"]
+    assert data["playback_track_id"] == "spotify:track:a"
+    assert data["autoplay"] is True
+    assert data["playback_action"] == "play"
+    assert "partial" not in data
+
+
 async def test_decision_published_once_per_context() -> None:
     fake = FakeMimamori()
     bus = EventBus()
     queue = bus.subscribe()
     collector = MimamoriCollector(bus, client_for(fake), "/poc/music")
     await collector.poll_once()  # 404: nothing yet
-    fake.latest = {"context_id": "c1", "target_effect": "calm_down", "recommendations": []}
+    fake.latest = decision_response("c1")
     await collector.poll_once()
     await collector.poll_once()
     decisions = [e.data for e in events_of(queue) if e.type == "decision.created"]
     assert len(decisions) == 1
-    assert decisions[0]["partial"] is True
+    assert decisions[0]["reason"] == ["stress_score>=0.6"]
+
+
+async def test_only_decisions_newer_than_the_source_are_fresh() -> None:
+    fake = FakeMimamori()
+    fake.latest = decision_response("old")  # stored before the BFF started
+    seen: list[tuple[str, bool]] = []
+
+    async def hook(data: dict[str, Any], fresh: bool) -> None:
+        seen.append((data["context_id"], fresh))
+
+    collector = MimamoriCollector(EventBus(), client_for(fake), "/poc/music", hook)
+    await collector.poll_once()
+    fake.latest = decision_response("new")
+    await collector.poll_once()
+    assert seen == [("old", False), ("new", True)]
+
+
+async def test_decision_already_on_the_bus_is_not_repeated() -> None:
+    fake = FakeMimamori()
+    bus = EventBus()
+    seen: list[str] = []
+
+    async def hook(data: dict[str, Any], fresh: bool) -> None:
+        seen.append(data["context_id"])
+
+    collector = MimamoriCollector(bus, client_for(fake), "/poc/music", hook)
+    await collector.poll_once()  # baseline: nothing stored
+    # An operator trigger published this one already.
+    bus.publish("decision.created", {"context_id": "c-trigger"})
+    fake.latest = decision_response("c-trigger")
+    await collector.poll_once()
+    assert seen == []
 
 
 def test_infer_stage() -> None:
