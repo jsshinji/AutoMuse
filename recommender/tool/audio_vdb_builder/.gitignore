@@ -1,0 +1,29 @@
+# Python 构建产物
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.test-tmp/
+dist/
+
+# Office 打开文件时生成的锁文件
+~$*
+
+# 密钥
+.env
+.env.local
+
+# 本地数据 —— 音频、派生 manifest 与盘点报告永不入库
+audio/*
+!audio/.gitkeep
+data/cache/*
+!data/cache/.gitkeep
+.chroma/
+
+# Spike 中间产物
+notebooks/**/.ipynb_checkpoints/
+notebooks/**/output/
+*.npy
+*.faiss

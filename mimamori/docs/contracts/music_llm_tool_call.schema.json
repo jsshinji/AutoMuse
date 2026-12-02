@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_llm_tool_call.schema.json",
+  "title": "MusicLlmToolCall",
+  "type": "object",
+  "required": [
+    "tool_name",
+    "arguments"
+  ],
+  "properties": {
+    "tool_name": {
+      "type": "string",
+      "enum": [
+        "spotify.search_tracks",
+        "spotify.get_recommendations",
+        "spotify.get_track_features"
+      ]
+    },
+    "arguments": {
+      "type": "object",
+      "properties": {
+        "genre_bias": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "avoid": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tempo_bpm_range": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 40,
+            "maximum": 220
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "target_energy": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "target_valence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "target_tempo": {
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 220
+        },
+        "seed_genres": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seed_artists": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "track_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "market": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        }
+      },
+      "additionalProperties": false
+    },
+    "tool_call_id": {
+      "type": "string"
+    },
+    "timeout_ms": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 3000
+    }
+  },
+  "additionalProperties": false
+}

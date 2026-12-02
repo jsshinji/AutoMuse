@@ -1,0 +1,10 @@
+{
+  "context_id": "ctx-20260423-0001",
+  "result": "ok",
+  "provider_status": "success",
+  "action_executed": "switch",
+  "track_id": "spotify:track:001",
+  "latency_ms": 180,
+  "message": "track switched successfully",
+  "idempotency_key": "ctx-20260423-0001-switch"
+}

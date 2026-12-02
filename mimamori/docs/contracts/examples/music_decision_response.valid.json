@@ -1,0 +1,43 @@
+{
+  "context_id": "ctx-20260423-0001",
+  "decision": {
+    "target_effect": "calm_down",
+    "reason": [
+      "stress score is elevated",
+      "highway in rain needs non-intrusive music"
+    ],
+    "confidence": 0.84
+  },
+  "music_strategy": {
+    "tempo_bpm_range": [60, 85],
+    "energy_level": "low",
+    "valence": "positive",
+    "genre_bias": ["jazz", "lofi"],
+    "avoid": ["hard_metal", "high_arousal_edm"]
+  },
+  "recommendations": [
+    {
+      "track_id": "spotify:track:001",
+      "title": "Evening Drive",
+      "artist": "artist_a",
+      "why": "low tempo and familiar style"
+    }
+  ],
+  "playback_action": {
+    "action": "play",
+    "autoplay": true,
+    "device_id": "device_01",
+    "track_id": "spotify:track:001"
+  },
+  "degraded": false,
+  "trace": {
+    "rule_hits": ["stress_high", "unsafe_scene_filter"],
+    "tool_calls": [
+      {
+        "name": "spotify.search_tracks",
+        "status": "ok",
+        "latency_ms": 220
+      }
+    ]
+  }
+}

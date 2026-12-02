@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_policy_constraints.schema.json",
+  "title": "MusicPolicyConstraints",
+  "type": "object",
+  "required": [
+    "autoplay_allowed",
+    "avoid_high_arousal"
+  ],
+  "properties": {
+    "autoplay_allowed": {
+      "type": "boolean"
+    },
+    "avoid_high_arousal": {
+      "type": "boolean"
+    },
+    "max_energy_level": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "medium"
+    },
+    "max_volume_percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "blocked_genres": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "highway_weather_guard": {
+      "type": "boolean",
+      "default": true
+    },
+    "require_manual_confirm_when_confidence_below": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.55
+    }
+  },
+  "additionalProperties": false
+}

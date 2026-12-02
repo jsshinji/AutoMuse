@@ -1,0 +1,345 @@
+{
+  "ui": {
+    "title": "Settings editor (backend/.env)",
+    "intro": "Saved changes take effect when the affected processes are restarted. Editing .env by hand still works.",
+    "language": "Language",
+    "file_label": "Settings file",
+    "last_modified": "Last modified",
+    "file_missing": "The file does not exist. The form below shows .env.example. Saving creates a complete .env: .env.example with the form's changes applied.",
+    "create_from_example": "Create from .env.example",
+    "reload": "Reload (discard changes)",
+    "validate": "Validate and show diff",
+    "save": "Save",
+    "confirm_high_risk": "I understand the high-risk changes and want to save them",
+    "preset": "Run mode preset",
+    "apply_preset": "Apply preset",
+    "preset_hint": "A preset changes only the four switches below. Outcome delivery is a separate switch.",
+    "detected_mode": "Current mode: {mode}",
+    "mode_custom": "Custom (a combination that will not behave as intended)",
+    "executing_preset": "This mode really controls playback.",
+    "advanced": "Advanced parameters ({count})",
+    "key": "Key",
+    "default": "Default: {value}",
+    "range": "Range: {range}",
+    "requires": "Requires: {keys}",
+    "pending_signoff": "Value awaiting business sign-off",
+    "risk_high": "High risk",
+    "risk_caution": "Caution",
+    "locked": "Locked: {reason}",
+    "secret_set": "Set. Leave empty to keep it unchanged.",
+    "secret_unset": "Not set",
+    "clear_secret": "Clear this value",
+    "findings_title": "File check",
+    "env_override": "Keys overridden by process environment variables (their .env values have no effect): {keys}",
+    "env_override_note": "Checked against this editor's own process environment. If the backend starts in a different environment, check that one too.",
+    "unknown_key": "Unknown key: {key} (did you mean {suggestion}?)",
+    "unknown_key_plain": "Unknown key: {key}",
+    "retired_key": "Retired key: {key} — no longer read and can be deleted from the file. {reason}",
+    "duplicate_key": "Duplicate keys (the last line wins): {keys}",
+    "expanded": "Keys whose value contains ${{...}} (the backend uses the expanded value, not the text shown here): {keys}",
+    "parse_error": "Unparseable lines (ignored): {lines}",
+    "no_findings": "No problems found.",
+    "no_changes": "No changes.",
+    "changes": "{count} change(s): {keys}",
+    "validation_ok": "Validation passed: ready to save.",
+    "errors_title": "Errors (cannot save)",
+    "warnings_title": "Warnings",
+    "high_risk_title": "High-risk changes (confirmation required before saving): {keys}",
+    "confirm_required": "There are high-risk changes. Tick the confirmation box, then save.",
+    "concurrent": "The file was changed outside the editor after it was loaded. Reload and try again.",
+    "saved": "Saved.",
+    "backup": "Backup: {path}",
+    "restart_required": "Restart required to take effect: {targets}",
+    "diff_title": "Diff",
+    "diff_empty": "No differences.",
+    "render_error": "Saving was aborted because the new file did not verify: {detail}",
+    "model_error": "Cross-field consistency error",
+    "missing_keys": "{count} keys are not in the file (running on code defaults): {keys}",
+    "missing_keys_note": "To get a complete .env that can be carried to another machine as is, tick \"Also write the keys missing from the file\" and save. The values written are the ones already in effect, so behaviour does not change.",
+    "fill_missing": "Also write the keys missing from the file ({count}, with the values in effect now)",
+    "will_fill": "{count} keys missing from the file will be added with the values in effect now.",
+    "will_create": "Saving creates .env: .env.example with the form's changes applied.",
+    "created": "Created .env.",
+    "filled": "Keys added: {count}"
+  },
+  "process": {
+    "backend": "backend",
+    "tension_bridge": "TAN_tension bridge",
+    "fusion_probe": "Fusion coverage probe"
+  },
+  "group": {
+    "run_mode": "Run mode",
+    "base": "Base services",
+    "spotify": "Spotify",
+    "recommender": "Recommendation and feedback",
+    "tension_bridge": "TAN_tension bridge",
+    "observation": "Playback observation",
+    "forward": "Outcome delivery",
+    "intervention": "Continuous intervention",
+    "runtime": "Runtime / lease"
+  },
+  "preset": {
+    "default_demo": "Basic demo (all off)",
+    "observation_only": "Playback observation only",
+    "phase_a_shadow": "Phase A shadow (evaluate only)",
+    "phase_b_execute": "Phase B execute with fixed queue",
+    "phase_c_rerecommend": "Phase C execute and re-recommend"
+  },
+  "rule": {
+    "loop_without_observation": "The intervention loop is on but playback observation is off. The loop has no sample source and will not start.",
+    "rerecommend_without_execute": "Re-recommendation is on but intervention execution is off. The re-recommender is only wired into the executor, so it has no effect.",
+    "forward_without_observation": "Outcome delivery is on but playback observation is off. No new outcomes are produced, so there is nothing to deliver.",
+    "takeover_enabled": "INTERVENTION_OBSERVE_TAKEOVER is true. It must not be enabled before the privacy review clears it; check whether .env was edited by hand.",
+    "band_changed_without_rule_version": "A goal band changed but the rule version did not. Achievement rates from before and after will be compared as if they used the same rule.",
+    "bridge_send_mode": "The bridge is enabled with dry-run off. In this state the bridge refuses to start without --send, and with --send it really sends decisions (tension_bridge_start.bat starts it with --dry-run). Before sending, check that the driver context meets the send-mode requirements.",
+    "tension_url_mismatch": "Playback observation and the bridge point at different TAN_tension instances. Check that this is intended."
+  },
+  "lock": {
+    "privacy_review": "Locked until the privacy review is complete"
+  },
+  "retired": {
+    "spotify_oauth_in_recommender": "Spotify OAuth is handled by TAN_recommender; the redirect URI that must match the Spotify dashboard is SPOTIFY_REDIRECT_URI in its .env."
+  },
+  "preflight": {
+    "title": "Deployment check (outside .env)",
+    "intro": "Checks from this machine **whether what .env points at is actually in place**. Uses the form's values, unsaved ones included, and only looks: nothing is changed.\n\nOrder for a redeployment from scratch (run in `backend/`):\n1. `uv sync --extra dev --extra mock-ui` (already done if this page runs)\n2. Save .env with this form (a missing file is created from .env.example)\n3. Start PostgreSQL and migrate with `uv run alembic upgrade head`\n4. Provide the driver context (`config/tension_driver_context.json`)\n5. Start TAN_recommender and TAN_tension\n6. Start the backend (`backend_start.bat`) and log in to Spotify\n7. Start the tension bridge if needed (`tension_bridge_start.bat`)\n\nThe button below shows where each step stands.",
+    "run": "Run the check",
+    "summary": "Result: {summary}",
+    "fix_label": "Fix",
+    "status": {
+      "ok": "OK",
+      "info": "Info",
+      "warning": "Warning",
+      "error": "Error",
+      "skipped": "Skipped"
+    },
+    "check": {
+      "database": "Database",
+      "recommender": "TAN_recommender",
+      "spotify": "Spotify login",
+      "tension": "TAN_tension",
+      "driver_context": "Driver context file",
+      "launcher": "Backend launcher",
+      "backend": "Backend process"
+    },
+    "msg": {
+      "db_bad_url": "DATABASE_URL cannot be parsed.",
+      "db_not_postgres": "Not a PostgreSQL driver ({driver}); not checked.",
+      "db_unreachable": "Cannot connect to {host}:{port}. PostgreSQL is not running.",
+      "db_missing": "Database {database} does not exist.",
+      "db_auth": "User {user} cannot authenticate. Check the user name and password in DATABASE_URL. ({detail})",
+      "db_failed": "Connected, but the check failed: {detail}",
+      "db_not_migrated": "Database {database} has not been migrated yet (head: {head}).",
+      "db_at_head": "{database} is at the latest migration ({revision}).",
+      "db_behind": "Migrations are not up to date (current: {current}, head: {head}).",
+      "unreachable": "Cannot connect to {url}.",
+      "reachable": "{url} is answering (HTTP {code}).",
+      "http_status": "{url} returned HTTP {code}.",
+      "spotify_needs_recommender": "Cannot be checked: TAN_recommender is unreachable.",
+      "spotify_endpoint_missing": "TAN_recommender has no /v1/spotify/player-token. Check that the URL is the right service.",
+      "spotify_logged_in": "Driver {driver} is logged in to Spotify.",
+      "spotify_static_only": "Driver {driver} is not logged in; only SPOTIFY_TOKEN (a static token that expires in about an hour) is available.",
+      "spotify_not_logged_in": "Driver {driver} is not logged in to Spotify. Playback observation and intervention cannot read the player.",
+      "tension_unreachable": "Cannot connect to {url} ({keys}).",
+      "tension_ok": "{url} ({keys}) is answering.",
+      "driver_context_missing": "{path} does not exist. The tension bridge and the Fusion probe refuse to start without it.",
+      "driver_context_invalid": "{path} is invalid: {detail}",
+      "driver_context_not_send_ready": "Not ready for send mode (dry-run off): {detail}",
+      "driver_context_driver_mismatch": "Its driver_id is {driver}, which does not match SPOTIFY_DEFAULT_DRIVER_ID ({default_driver}).",
+      "driver_context_ok": "Loads (driver_id: {driver}).",
+      "launcher_missing": "{path} does not exist.",
+      "launcher_reload": "Playback observation is on, but {path} starts with --reload or --workers. A second process would compete for the observation loop.",
+      "launcher_port_mismatch": "It starts on port {port}, but MUSIC_BACKEND_BASE_URL uses port {expected}. The bridge and the Spotify login would not reach the backend.",
+      "launcher_ok": "Starts on port {port}.",
+      "backend_not_running": "No backend is running at {url} (expected before it is started).",
+      "backend_running": "The backend is running at {url}. Saved changes take effect after a restart.",
+      "check_crashed": "The check itself failed: {detail}"
+    },
+    "fix": {
+      "db_start": "If the container exists: `docker start {container}`. The first time (replace the password with the one in DATABASE_URL):\n\n```powershell\ndocker run -d --name {container} --restart unless-stopped -e POSTGRES_USER={user} -e POSTGRES_PASSWORD=<password> -e POSTGRES_DB={database} -p {port}:5432 postgres:16\n```\n\nThen run `uv run alembic upgrade head`.",
+      "db_create": "```powershell\ndocker exec {container} createdb -U {user} {database}\nuv run alembic upgrade head\n```",
+      "db_migrate": "```powershell\nuv run alembic upgrade head\n```",
+      "recommender_start": "Start TAN_recommender, or set RECOMMENDER_BASE_URL in the recommendation group to its real URL.",
+      "spotify_login": "With the backend running, open {login_url} in a browser and log in.",
+      "tension_start": "Start TAN_tension, or set the URL to its real address.",
+      "driver_context_copy": "Copy the example, then edit it for the actual driver:\n\n```powershell\nCopy-Item \"{example}\" \"{path}\"\n```",
+      "launcher_reload": "For observation or intervention, start a single worker without --reload: `uv run uvicorn app.main:app --host 127.0.0.1 --port 18080`",
+      "backend_start": "Double-click `backend_start.bat`, or run `uv run uvicorn app.main:app --host 127.0.0.1 --port 18080`."
+    }
+  },
+  "field": {
+    "app_name": {"label": "Application name"},
+    "app_env": {"label": "Environment name"},
+    "api_prefix": {
+      "label": "API path prefix",
+      "note": "Changing it moves every endpoint and the URLs used by player_test.html."
+    },
+    "database_url": {
+      "label": "Database URL",
+      "note": "PostgreSQL connection string in asyncpg form. After changing it, check which database the migrations target."
+    },
+    "redis_url": {"label": "Redis URL"},
+    "llm_base_url": {"label": "LLM service base URL"},
+    "spotify_base_url": {"label": "Spotify Web API base URL"},
+    "spotify_accounts_base_url": {"label": "Spotify accounts API base URL"},
+    "spotify_token": {"label": "Spotify access token (static)"},
+    "spotify_client_id": {"label": "Spotify client ID"},
+    "spotify_client_secret": {"label": "Spotify client secret"},
+    "spotify_default_driver_id": {
+      "label": "Default driver ID",
+      "note": "Used by API calls that give no driver_id, and by the observation and intervention loops."
+    },
+    "spotify_scope": {"label": "Spotify OAuth scope"},
+    "recommender_store_mode": {
+      "label": "Recommendation store mode",
+      "note": "memory_db_fallback: memory first, then the database."
+    },
+    "recommender_base_url": {"label": "Recommender service (TAN_recommender) base URL"},
+    "recommender_timeout_ms": {"label": "Recommender service timeout (ms)"},
+    "auto_observation_enabled": {
+      "label": "Auto-submit playback feedback",
+      "note": "player_test.html submits the 30 s / 120 s playback observations automatically. Not an intervention switch."
+    },
+    "playback_observation_enabled": {
+      "label": "Playback observation",
+      "note": "Starts a background loop that polls TAN_tension and Spotify and stores subject biometric traces. Required by the intervention loop."
+    },
+    "observation_poll_interval_sec": {"label": "Observation poll interval (s)"},
+    "observation_pre_roll_sec": {"label": "Pre-roll buffer depth (s)"},
+    "observation_baseline_window_sec": {"label": "Baseline window (s)"},
+    "observation_effect_start_sec": {
+      "label": "Effect window start (s)",
+      "note": "The first minute is physiological lag plus the previous track's carry-over, so the effect window starts after it. Intervention evaluation windows must not reach before this point."
+    },
+    "observation_min_baseline_samples": {"label": "Minimum baseline samples"},
+    "observation_min_effect_samples": {"label": "Minimum effect-window samples"},
+    "observation_min_coverage_ratio": {"label": "Minimum coverage ratio"},
+    "observation_early_skip_sec": {"label": "Early-skip threshold (s)"},
+    "observation_late_skip_completion": {"label": "Late-skip completion ratio"},
+    "observation_pause_grace_sec": {"label": "Pause grace period (s)"},
+    "observation_lost_grace_sec": {"label": "Lost-playback grace period (s)"},
+    "observation_completion_grace_ms": {
+      "label": "Completion grace period (ms)",
+      "note": "Stops a crossfade or the poll interval from turning a natural track transition into a user skip."
+    },
+    "observation_grade_threshold": {"label": "Grading threshold"},
+    "observation_target_level_calm_down": {
+      "label": "calm_down target Fusion level",
+      "note": "The single target point used by the effect ledger (oriented_gain). Not the same as the intervention goal band."
+    },
+    "observation_target_level_refresh_up": {
+      "label": "refresh_up target Fusion level",
+      "note": "The single target point used by the effect ledger (oriented_gain). Not the same as the intervention goal band."
+    },
+    "observation_tension_base_url": {
+      "label": "TAN_tension URL read by observation",
+      "note": "Normally the same as the bridge's TAN_tension URL."
+    },
+    "observation_tension_timeout_ms": {"label": "Observation TAN_tension timeout (ms)"},
+    "observation_tension_max_age_sec": {"label": "Maximum acceptable snapshot age (s)"},
+    "observation_recommendation_lookup_window_min": {"label": "Recommendation match window (min)"},
+    "observation_include_unrecommended": {
+      "label": "Also observe non-recommended tracks",
+      "note": "Playback that matches no recommendation can never be scored, so storing biometrics against it has no purpose. Normally keep this off."
+    },
+    "observation_sample_retention_days": {
+      "label": "Biometric sample retention (days)",
+      "note": "Subject-derived data. Set it according to the study's data policy."
+    },
+    "observation_forward_enabled": {
+      "label": "Deliver outcomes to TAN_recommender",
+      "note": "Outcome delivery (Phase 2). Keep off to collect playback observations locally only."
+    },
+    "observation_forward_interval_sec": {"label": "Delivery interval (s)"},
+    "observation_forward_batch_size": {"label": "Rows per delivery"},
+    "observation_forward_max_attempts": {
+      "label": "Maximum delivery attempts",
+      "note": "A row is given up on after this many attempts, so one undeliverable row cannot block the oldest-first queue."
+    },
+    "intervention_loop_enabled": {
+      "label": "Intervention loop",
+      "note": "Keeps comparing Fusion with the goal band while a recommended track plays and records the action it would take. Requires playback observation."
+    },
+    "intervention_execute_enabled": {
+      "label": "Execute interventions (real playback control)",
+      "note": "When on, decisions become real playback commands. The goal bands then decide when a driver's music changes, so do not enable it before the bands are signed off."
+    },
+    "intervention_evaluation_first_sec": {
+      "label": "First evaluation (s)",
+      "note": "First evaluation minus the evaluation window must be at least the effect window start."
+    },
+    "intervention_evaluation_interval_sec": {"label": "Evaluation interval (s)"},
+    "intervention_evaluation_window_sec": {"label": "Evaluation window length (s)"},
+    "intervention_target_hold_sec": {"label": "Hold time to count as achieved (s)"},
+    "intervention_min_valid_samples": {"label": "Minimum valid samples per evaluation"},
+    "intervention_min_coverage_ratio": {"label": "Minimum coverage ratio per evaluation"},
+    "intervention_progress_threshold": {"label": "Progress threshold"},
+    "intervention_confirm_evaluations": {
+      "label": "Consecutive evaluations before a switch",
+      "note": "Fusion is a discrete 1–5 level, so the same direction is required several times to stop one noisy window from causing a switch."
+    },
+    "intervention_min_switch_interval_sec": {"label": "Minimum switch interval (s)"},
+    "intervention_max_consecutive_unknown": {"label": "Allowed consecutive unknown evaluations"},
+    "intervention_max_verify_rebounds": {"label": "Allowed rebounds while verifying"},
+    "intervention_suspend_max_sec": {"label": "Maximum suspended time (s)"},
+    "intervention_max_attempts": {"label": "Maximum tracks tried per intervention"},
+    "intervention_max_duration_sec": {"label": "Maximum intervention duration (s)"},
+    "intervention_observe_takeover": {
+      "label": "Keep observing after user takeover",
+      "note": "Would store biometric traces against tracks the driver picked, so it stays false until the privacy review clears it. While false, a manual play cancels the session."
+    },
+    "intervention_target_rule_version": {
+      "label": "Goal rule version",
+      "note": "Frozen onto each session. Always bump it when the goal bands change."
+    },
+    "intervention_calm_down_low": {
+      "label": "calm_down goal band, lower bound",
+      "note": "Band used by the achievement check; the value awaits business sign-off (design §17.3-1). Bump the rule version when changing it."
+    },
+    "intervention_calm_down_high": {
+      "label": "calm_down goal band, upper bound",
+      "note": "Band used by the achievement check; the value awaits business sign-off (design §17.3-1). Bump the rule version when changing it."
+    },
+    "intervention_refresh_up_low": {
+      "label": "refresh_up goal band, lower bound",
+      "note": "Band used by the achievement check; the value awaits business sign-off (design §17.3-1). Bump the rule version when changing it."
+    },
+    "intervention_refresh_up_high": {
+      "label": "refresh_up goal band, upper bound",
+      "note": "Band used by the achievement check; the value awaits business sign-off (design §17.3-1). Bump the rule version when changing it."
+    },
+    "intervention_rerecommend_enabled": {
+      "label": "Context-aware re-recommendation (Phase C)",
+      "note": "When off, the loop plays the queue fixed when the intervention opened (Phase B behaviour). Requires intervention execution."
+    },
+    "intervention_rerecommend_timeout_ms": {
+      "label": "Re-recommendation timeout (ms)",
+      "note": "Hard budget for the whole re-recommendation; past it the local queue plays. Do not raise it to hide latency."
+    },
+    "intervention_rerecommend_limit": {"label": "Candidates requested per re-recommendation"},
+    "loop_owner_lease_ttl_sec": {
+      "label": "Loop owner lease TTL (s)",
+      "note": "Must be at least 3x the heartbeat interval."
+    },
+    "loop_owner_lease_heartbeat_sec": {"label": "Lease heartbeat interval (s)"},
+    "tension_bridge_enabled": {
+      "label": "TAN_tension bridge",
+      "note": "Settings for the standalone process (tension_bridge_start.bat). Restarting the backend does not apply them."
+    },
+    "tension_api_base_url": {"label": "TAN_tension API URL"},
+    "tension_api_timeout_ms": {"label": "TAN_tension API timeout (ms)"},
+    "tension_poll_interval_sec": {"label": "Bridge poll interval (s)"},
+    "tension_max_acceptable_age_sec": {"label": "Maximum acceptable snapshot age (s)"},
+    "tension_bridge_dry_run": {
+      "label": "Dry run (do not send)",
+      "note": "When off, the bridge refuses to start without an explicit --send flag, and sends real decision requests to the backend only with --send."
+    },
+    "music_backend_base_url": {"label": "Backend URL the bridge sends to"},
+    "music_backend_timeout_ms": {"label": "Backend send timeout (ms)"},
+    "tension_decision_cooldown_sec": {"label": "Decision cooldown (s)"},
+    "tension_driver_context_file": {
+      "label": "Driver context file",
+      "note": "Path relative to the backend directory. This editor does not edit the file."
+    }
+  }
+}

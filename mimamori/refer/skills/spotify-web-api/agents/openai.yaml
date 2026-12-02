@@ -1,0 +1,5 @@
+version: 1
+interface:
+  display_name: Spotify Web API
+  short_description: Implement Spotify Web API features with strict OAuth, schema, and policy compliance.
+  default_prompt: Help me implement or review a Spotify Web API feature. Enforce OpenAPI schema accuracy, proper OAuth flow selection, minimal scopes, token refresh, 429 Retry-After backoff, deprecated endpoint avoidance, and Spotify Developer Terms constraints.

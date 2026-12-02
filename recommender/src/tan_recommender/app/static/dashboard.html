@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recommender Debug Dashboard</title>
+    <style>
+      :root {
+        --bg: #f4f1e6;
+        --bg-strong: #e9e2cd;
+        --panel: #fffaf0;
+        --panel-alt: #fff6df;
+        --text: #1f2933;
+        --muted: #5f6c7b;
+        --accent: #0f766e;
+        --accent-2: #c2410c;
+        --good: #0f766e;
+        --warn: #b45309;
+        --bad: #b91c1c;
+        --line: #dacfb0;
+        --shadow: 0 16px 30px rgba(66, 41, 17, 0.12);
+        --mono: "JetBrains Mono", "Consolas", monospace;
+        --sans: "Space Grotesk", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        color: var(--text);
+        background: radial-gradient(circle at 12% 8%, #fff8de 0%, transparent 26%),
+          radial-gradient(circle at 88% 14%, #e9f7ee 0%, transparent 28%),
+          linear-gradient(125deg, var(--bg) 0%, #f8f6ec 45%, var(--bg-strong) 100%);
+        min-height: 100vh;
+      }
+
+      .bg-shape {
+        position: fixed;
+        z-index: 0;
+        pointer-events: none;
+        border-radius: 999px;
+        filter: blur(1px);
+      }
+
+      .shape-a {
+        width: 320px;
+        height: 320px;
+        background: rgba(15, 118, 110, 0.08);
+        top: -100px;
+        right: -90px;
+      }
+
+      .shape-b {
+        width: 260px;
+        height: 260px;
+        background: rgba(194, 65, 12, 0.08);
+        bottom: -80px;
+        left: -70px;
+      }
+
+      .app {
+        position: relative;
+        z-index: 1;
+        max-width: 1480px;
+        margin: 0 auto;
+        padding: 18px 20px 26px;
+      }
+
+      .topbar {
+        background: linear-gradient(160deg, #fffaef 0%, #fff2cb 100%);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        padding: 16px 18px;
+        animation: rise 360ms ease-out;
+      }
+
+      .title-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .title {
+        margin: 0;
+        font-size: clamp(1.25rem, 1.6vw, 1.75rem);
+        letter-spacing: 0.01em;
+      }
+
+      .title-sub {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        padding: 8px 12px;
+        font-size: 0.84rem;
+        border: 1px solid transparent;
+        background: #fefce8;
+      }
+
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--warn);
+        box-shadow: 0 0 0 rgba(180, 83, 9, 0.32);
+      }
+
+      .dot.live {
+        background: var(--good);
+        animation: pulse 1.5s ease-out infinite;
+      }
+
+      .dot.down {
+        background: var(--bad);
+      }
+
+      .controls {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .control {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .control label {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+      }
+
+      input,
+      select,
+      textarea {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fffef8;
+        color: var(--text);
+        padding: 10px 11px;
+      }
+
+      textarea {
+        min-height: 190px;
+        font-family: var(--mono);
+        font-size: 0.83rem;
+        line-height: 1.45;
+        resize: vertical;
+      }
+
+      button {
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: var(--accent);
+        color: #f8fffd;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 120ms ease, filter 120ms ease, opacity 120ms ease;
+      }
+
+      button:hover {
+        filter: brightness(1.05);
+      }
+
+      button:active {
+        transform: translateY(1px);
+      }
+
+      button.secondary {
+        background: #eff7f6;
+        color: #134e4a;
+        border-color: #8ec5bf;
+      }
+
+      button.warn {
+        background: var(--accent-2);
+      }
+
+      button[disabled] {
+        opacity: 0.66;
+        cursor: not-allowed;
+      }
+
+      .span-3 {
+        grid-column: span 3;
+      }
+
+      .span-2 {
+        grid-column: span 2;
+      }
+
+      .span-4 {
+        grid-column: span 4;
+      }
+
+      .span-12 {
+        grid-column: span 12;
+      }
+
+      .layout {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: 1.3fr 1fr;
+        gap: 14px;
+      }
+
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .panel {
+        background: linear-gradient(165deg, var(--panel) 0%, var(--panel-alt) 100%);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        padding: 14px;
+        animation: rise 360ms ease-out;
+      }
+
+      .panel h2 {
+        margin: 0 0 11px;
+        font-size: 1rem;
+      }
+
+      .panel h3 {
+        margin: 0 0 8px;
+        font-size: 0.92rem;
+      }
+
+      .subtle {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .kpi {
+        background: #fffdf4;
+        border: 1px solid #dfd2b7;
+        border-radius: 12px;
+        padding: 10px;
+      }
+
+      .kpi .name {
+        font-size: 0.76rem;
+        color: var(--muted);
+      }
+
+      .kpi .value {
+        margin-top: 4px;
+        font-family: var(--mono);
+        font-size: 1.03rem;
+        font-weight: 700;
+      }
+
+      .metric-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px dashed #dfd2b7;
+        padding: 6px 0;
+        gap: 10px;
+      }
+
+      .metric-line:last-child {
+        border-bottom: none;
+      }
+
+      .metric-label {
+        font-size: 0.81rem;
+        color: var(--muted);
+      }
+
+      .metric-value {
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        text-align: right;
+      }
+
+      .flex {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .group {
+        border: 1px solid #dfd2b7;
+        border-radius: 12px;
+        padding: 10px;
+        background: #fffdf4;
+      }
+
+      .source-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 10px;
+        margin-top: 7px;
+      }
+
+      .source-list label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #cfbea1;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 0.78rem;
+        background: #fff7e2;
+      }
+
+      .json-actions {
+        margin-top: 8px;
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .log-block {
+        background: #161d26;
+        color: #ddf3e9;
+        border-radius: 10px;
+        border: 1px solid #1e2937;
+        padding: 10px;
+        min-height: 180px;
+        max-height: 340px;
+        overflow: auto;
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        line-height: 1.45;
+        white-space: pre-wrap;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.78rem;
+      }
+
+      th,
+      td {
+        border-bottom: 1px solid #dfd2b7;
+        padding: 7px 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      td.mono {
+        font-family: var(--mono);
+      }
+
+      .ok {
+        color: var(--good);
+      }
+
+      .bad {
+        color: var(--bad);
+      }
+
+      .warn-text {
+        color: var(--warn);
+      }
+
+      @keyframes pulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.34);
+        }
+        100% {
+          box-shadow: 0 0 0 10px rgba(15, 118, 110, 0);
+        }
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 1120px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .controls {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .span-3,
+        .span-2,
+        .span-4,
+        .span-12 {
+          grid-column: span 2;
+        }
+
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .kpis {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bg-shape shape-a"></div>
+    <div class="bg-shape shape-b"></div>
+
+    <div class="app">
+      <header class="topbar">
+        <div class="title-row">
+          <div>
+            <h1 class="title">Recommender Service Debug Dashboard</h1>
+            <p class="title-sub">Spotify sync / metadata build / vector recall / decide & feedback</p>
+          </div>
+          <div class="pill" id="servicePill">
+            <span class="dot" id="healthDot"></span>
+            <span id="servicePillText">等待首次刷新</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="control span-4">
+            <label for="apiBaseInput">API Base URL</label>
+            <input id="apiBaseInput" placeholder="http://127.0.0.1:18090" />
+          </div>
+          <div class="control span-2">
+            <label for="driverIdInput">Driver ID</label>
+            <input id="driverIdInput" value="driver_001" />
+          </div>
+          <div class="control span-2">
+            <label for="pollSecInput">自动刷新秒数</label>
+            <input id="pollSecInput" type="number" min="3" max="120" value="10" />
+          </div>
+          <div class="control span-4">
+            <label>快捷操作</label>
+            <div class="flex">
+              <button type="button" id="refreshNowBtn">立即刷新</button>
+              <button type="button" id="togglePollingBtn" class="secondary">暂停轮询</button>
+              <button type="button" id="oauthBtn" class="secondary">Spotify 授权页</button>
+              <button type="button" id="openDbViewerBtn" class="secondary">DB Viewer</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <div class="col">
+          <section class="panel">
+            <h2>Overview</h2>
+            <div class="kpis">
+              <div class="kpi">
+                <div class="name">Catalog Tracks</div>
+                <div class="value" id="kpiCatalogTracks">-</div>
+              </div>
+              <div class="kpi">
+                <div class="name">Track Features (Ready / Total)</div>
+                <div class="value" id="kpiTrackFeatures">-</div>
+              </div>
+              <div class="kpi">
+                <div class="name">Feature Ready Ratio</div>
+                <div class="value" id="kpiFeatureRatio">-</div>
+              </div>
+              <div class="kpi">
+                <div class="name">Vector Indexed Tracks</div>
+                <div class="value" id="kpiVectorCount">-</div>
+              </div>
+            </div>
+            <div class="subtle" style="margin-top: 9px" id="summaryTimestamp">summary: -</div>
+          </section>
+
+          <section class="panel">
+            <h2>Data Pipeline</h2>
+            <div class="form-grid">
+              <div class="group">
+                <h3>Spotify Sync</h3>
+                <div class="control">
+                  <label for="syncLimitInput">Limit</label>
+                  <input id="syncLimitInput" type="number" min="1" max="200" value="50" />
+                </div>
+                <div class="source-list" id="syncSources">
+                  <label><input type="checkbox" value="recently_played" checked />recently_played</label>
+                  <label><input type="checkbox" value="saved_tracks" checked />saved_tracks</label>
+                  <label><input type="checkbox" value="playlists" checked />playlists</label>
+                  <label><input type="checkbox" value="top_tracks" checked />top_tracks</label>
+                </div>
+                <div class="json-actions">
+                  <button type="button" id="runSyncBtn">Run Sync</button>
+                </div>
+              </div>
+
+              <div class="group">
+                <h3>TrackFeature Build</h3>
+                <div class="control">
+                  <label for="buildLimitInput">Build Limit</label>
+                  <input id="buildLimitInput" type="number" min="1" max="2000" value="200" />
+                </div>
+                <div class="control">
+                  <label for="seedLimitInput">Seed Limit</label>
+                  <input id="seedLimitInput" type="number" min="1" max="5000" value="400" />
+                </div>
+                <div class="source-list">
+                  <label><input type="checkbox" id="seedCatalogCheck" checked />seed_from_catalog</label>
+                  <label><input type="checkbox" id="backgroundBuildCheck" checked />background</label>
+                </div>
+                <div class="json-actions">
+                  <button type="button" id="runBuildBtn">Run Build</button>
+                </div>
+              </div>
+            </div>
+            <div class="control" style="margin-top: 12px">
+              <label for="syncDebugOutput">Sync Event Debug Output</label>
+              <textarea
+                id="syncDebugOutput"
+                readonly
+                style="min-height: 260px"
+              >等待 Run Sync 调用...</textarea>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Recommendation Debug</h2>
+            <div class="subtle">编辑 JSON 后直接调用 `/v1/recommendations/decide`。</div>
+            <textarea id="decidePayload"></textarea>
+            <div class="json-actions">
+              <button type="button" id="runDecideBtn">Run Decide</button>
+              <button type="button" class="secondary" id="resetDecideBtn">重置示例</button>
+              <button type="button" class="secondary" id="syncDriverBtn">同步 driver_id</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Feedback Debug</h2>
+            <div class="subtle">可先执行 Decide，再用“填充首个推荐 track_id”。</div>
+            <textarea id="feedbackPayload"></textarea>
+            <div class="json-actions">
+              <button type="button" id="runFeedbackBtn">Send Feedback</button>
+              <button type="button" class="secondary" id="fillTrackBtn">填充首个推荐 track_id</button>
+              <button type="button" class="secondary" id="resetFeedbackBtn">重置示例</button>
+            </div>
+          </section>
+        </div>
+
+        <div class="col">
+          <section class="panel">
+            <h2>Driver & Spotify</h2>
+            <div class="metric-line">
+              <span class="metric-label">Driver</span>
+              <span class="metric-value" id="driverDriverId">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Spotify Authorized</span>
+              <span class="metric-value" id="driverAuthorized">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Token Expired</span>
+              <span class="metric-value" id="driverTokenExpired">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Token Expires In (sec)</span>
+              <span class="metric-value" id="driverTokenExpiresIn">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Driver Events (Total / 7d)</span>
+              <span class="metric-value" id="driverEvents">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Score (Positive / Negative)</span>
+              <span class="metric-value" id="driverScores">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Latest Event At</span>
+              <span class="metric-value" id="driverLatestEvent">-</span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Feature Queue & DB</h2>
+            <div class="metric-line">
+              <span class="metric-label">Feature Total</span>
+              <span class="metric-value" id="dbFeatureTotal">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Ready / Pending</span>
+              <span class="metric-value" id="dbReadyPending">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Building / Failed</span>
+              <span class="metric-value" id="dbBuildingFailed">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">User Events / Scores</span>
+              <span class="metric-value" id="dbEventsScores">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Latest Feature Built At</span>
+              <span class="metric-value" id="dbLatestBuilt">-</span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Vector Store Runtime</h2>
+            <div class="metric-line">
+              <span class="metric-label">Available</span>
+              <span class="metric-value" id="vectorAvailable">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Collection</span>
+              <span class="metric-value" id="vectorCollection">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Persist Path</span>
+              <span class="metric-value" id="vectorPersistPath">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">OpenAI Embedding Model</span>
+              <span class="metric-value" id="runtimeEmbeddingModel">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Scene Rewrite</span>
+              <span class="metric-value" id="runtimeSceneRewrite">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Max Per Artist</span>
+              <span class="metric-value" id="runtimeMaxArtist">-</span>
+            </div>
+            <div class="metric-line">
+              <span class="metric-label">Init Error</span>
+              <span class="metric-value" id="vectorInitError">-</span>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h2>Request Metrics (Session)</h2>
+            <div class="subtle">当前页面会话内统计，不是服务端持久指标。</div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Endpoint</th>
+                  <th>Calls</th>
+                  <th>Failures</th>
+                  <th>Avg ms</th>
+                  <th>P95 ms</th>
+                </tr>
+              </thead>
+              <tbody id="requestMetricsBody">
+                <tr><td colspan="5" class="subtle">暂无请求</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="panel">
+            <h2>Action Output</h2>
+            <h3>Last Action Response</h3>
+            <pre class="log-block" id="actionOutput">等待操作...</pre>
+            <h3 style="margin-top: 10px">Last Decide Response</h3>
+            <pre class="log-block" id="decideOutput">等待 Decide 调用...</pre>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const ui = {
+        apiBaseInput: document.getElementById("apiBaseInput"),
+        driverIdInput: document.getElementById("driverIdInput"),
+        pollSecInput: document.getElementById("pollSecInput"),
+        refreshNowBtn: document.getElementById("refreshNowBtn"),
+        togglePollingBtn: document.getElementById("togglePollingBtn"),
+        oauthBtn: document.getElementById("oauthBtn"),
+        openDbViewerBtn: document.getElementById("openDbViewerBtn"),
+        servicePillText: document.getElementById("servicePillText"),
+        healthDot: document.getElementById("healthDot"),
+        summaryTimestamp: document.getElementById("summaryTimestamp"),
+        requestMetricsBody: document.getElementById("requestMetricsBody"),
+        actionOutput: document.getElementById("actionOutput"),
+        decideOutput: document.getElementById("decideOutput"),
+        syncDebugOutput: document.getElementById("syncDebugOutput"),
+        decidePayload: document.getElementById("decidePayload"),
+        feedbackPayload: document.getElementById("feedbackPayload"),
+      };
+
+      const state = {
+        polling: true,
+        pollTimer: null,
+        requestMetrics: {},
+        lastDecide: null,
+      };
+
+      function apiBase() {
+        const value = ui.apiBaseInput.value.trim();
+        if (value) {
+          return value.replace(/\/$/, "");
+        }
+        return window.location.origin.replace(/\/$/, "");
+      }
+
+      function driverId() {
+        return (ui.driverIdInput.value || "").trim() || "driver_001";
+      }
+
+      function nowIso() {
+        return new Date().toISOString();
+      }
+
+      function formatDate(value) {
+        if (!value) return "-";
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) return String(value);
+        return d.toLocaleString();
+      }
+
+      function formatNum(value) {
+        if (value === null || value === undefined) return "-";
+        const n = Number(value);
+        if (!Number.isFinite(n)) return String(value);
+        return n.toLocaleString();
+      }
+
+      function setHealth(ok, message) {
+        ui.servicePillText.textContent = message;
+        ui.healthDot.classList.remove("live", "down");
+        if (ok === true) {
+          ui.healthDot.classList.add("live");
+        } else if (ok === false) {
+          ui.healthDot.classList.add("down");
+        }
+      }
+
+      function setText(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = value;
+      }
+
+      function sampleDecidePayload() {
+        return {
+          request_id: `req-${Date.now()}`,
+          context_id: `ctx-${Date.now()}`,
+          driver_id: driverId(),
+          target_effect: "calm_down",
+          event_type: "manual_request",
+          safety_context: {
+            unsafe_scene: false,
+            avoid_high_arousal: true,
+            autoplay_allowed: true,
+          },
+          music_preferences: {
+            preferred_genres: ["lofi", "ambient", "city pop"],
+            disliked_genres: ["metal"],
+            familiar_artists: ["Nujabes"],
+          },
+          state_summary: {
+            emotion_label: "anxious",
+            emotion_score: 0.7,
+            fatigue_score: 0.35,
+            stress_score: 0.68,
+            heart_rate_bpm: 96,
+          },
+          driving_summary: {
+            road_type: "urban",
+            traffic_density: "moderate",
+            speed_kmh: 42,
+            continuous_drive_min: 30,
+            weather: "clear",
+            cabin_mode: "quiet",
+            local_time: nowIso(),
+          },
+          candidate_policy: {
+            limit: 5,
+            allowed_sources: ["item_cf", "cf_seed_fallback", "spotify_search_fallback"],
+          },
+        };
+      }
+
+      function sampleFeedbackPayload() {
+        return {
+          recommendation_id: `rec-${Date.now()}`,
+          context_id: `ctx-${Date.now()}`,
+          driver_id: driverId(),
+          track_id: "spotify:track:001",
+          user_action: "accept",
+          observe_at_sec: 30,
+          state_delta: {
+            heart_rate_bpm_delta: -5,
+            stress_score_delta: -0.1,
+            emotion_score_delta: 0.08,
+          },
+          playback_snapshot: {
+            is_playing: true,
+            track_id: "spotify:track:001",
+            position_ms: 32000,
+          },
+          created_at_utc: nowIso(),
+        };
+      }
+
+      function toPrettyJson(value) {
+        return JSON.stringify(value, null, 2);
+      }
+
+      function parseJsonField(textareaId) {
+        const text = document.getElementById(textareaId).value;
+        try {
+          return JSON.parse(text);
+        } catch (error) {
+          throw new Error(`JSON 解析失败: ${error.message}`);
+        }
+      }
+
+      function updateRequestMetric(key, elapsedMs, ok) {
+        if (!state.requestMetrics[key]) {
+          state.requestMetrics[key] = { calls: 0, failures: 0, latencies: [] };
+        }
+        const item = state.requestMetrics[key];
+        item.calls += 1;
+        if (!ok) item.failures += 1;
+        item.latencies.push(elapsedMs);
+        if (item.latencies.length > 120) {
+          item.latencies.shift();
+        }
+        renderRequestMetrics();
+      }
+
+      function renderRequestMetrics() {
+        const keys = Object.keys(state.requestMetrics);
+        if (!keys.length) {
+          ui.requestMetricsBody.innerHTML = '<tr><td colspan="5" class="subtle">暂无请求</td></tr>';
+          return;
+        }
+
+        const rows = keys
+          .sort()
+          .map((key) => {
+            const item = state.requestMetrics[key];
+            const lat = [...item.latencies].sort((a, b) => a - b);
+            const avg = lat.length ? lat.reduce((sum, n) => sum + n, 0) / lat.length : 0;
+            const p95 = lat.length ? lat[Math.min(lat.length - 1, Math.floor(lat.length * 0.95))] : 0;
+            return `
+              <tr>
+                <td class="mono">${key}</td>
+                <td class="mono">${item.calls}</td>
+                <td class="mono ${item.failures > 0 ? "bad" : "ok"}">${item.failures}</td>
+                <td class="mono">${avg.toFixed(1)}</td>
+                <td class="mono">${p95.toFixed(1)}</td>
+              </tr>
+            `;
+          })
+          .join("");
+        ui.requestMetricsBody.innerHTML = rows;
+      }
+
+      async function apiRequest(method, path, body, key) {
+        const url = `${apiBase()}${path}`;
+        const start = performance.now();
+        let ok = false;
+        try {
+          const response = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: body ? JSON.stringify(body) : undefined,
+          });
+          const rawText = await response.text();
+          let data = null;
+          try {
+            data = rawText ? JSON.parse(rawText) : null;
+          } catch {
+            data = rawText;
+          }
+          if (!response.ok) {
+            const message = typeof data === "string" ? data : JSON.stringify(data || {});
+            throw new Error(`${method} ${path} failed (${response.status}): ${message}`);
+          }
+          ok = true;
+          return data;
+        } finally {
+          const elapsed = performance.now() - start;
+          updateRequestMetric(key || path, elapsed, ok);
+        }
+      }
+
+      function printAction(title, payload, isError = false) {
+        const time = new Date().toLocaleTimeString();
+        ui.actionOutput.textContent = `[${time}] ${title}\n${toPrettyJson(payload)}`;
+        ui.actionOutput.classList.toggle("bad", Boolean(isError));
+      }
+
+      function printSyncDebug(payload, isError = false) {
+        const time = new Date().toLocaleTimeString();
+        const content = {
+          at: time,
+          ...(payload || {}),
+        };
+        ui.syncDebugOutput.value = toPrettyJson(content);
+        ui.syncDebugOutput.classList.toggle("bad", Boolean(isError));
+      }
+
+      function renderSummary(summary, health) {
+        const db = summary?.db || {};
+        const driver = summary?.driver || {};
+        const vector = summary?.vector_store || {};
+        const runtime = summary?.runtime || {};
+
+        const ready = Number(db.track_features_ready || 0);
+        const totalFeature = Number(db.track_features_total || 0);
+        const ratio = Number(db.feature_ready_ratio || 0);
+
+        setText("kpiCatalogTracks", formatNum(db.catalog_tracks));
+        setText("kpiTrackFeatures", `${formatNum(ready)} / ${formatNum(totalFeature)}`);
+        setText("kpiFeatureRatio", `${(ratio * 100).toFixed(1)}%`);
+        setText("kpiVectorCount", formatNum(vector.indexed_tracks));
+        setText("summaryTimestamp", `summary: ${formatDate(summary.generated_at_utc)}`);
+
+        setText("driverDriverId", driver.driver_id || "-");
+        setText("driverAuthorized", driver.spotify_authorized ? "YES" : "NO");
+        setText("driverTokenExpired", driver.spotify_token_expired === null ? "-" : String(driver.spotify_token_expired));
+        setText("driverTokenExpiresIn", formatNum(driver.spotify_token_expires_in_sec));
+        setText("driverEvents", `${formatNum(driver.events_total)} / ${formatNum(driver.events_7d)}`);
+        setText("driverScores", `${formatNum(driver.positive_scores)} / ${formatNum(driver.negative_scores)}`);
+        setText("driverLatestEvent", formatDate(driver.latest_event_at));
+
+        setText("dbFeatureTotal", formatNum(totalFeature));
+        setText("dbReadyPending", `${formatNum(db.track_features_ready)} / ${formatNum(db.track_features_pending)}`);
+        setText("dbBuildingFailed", `${formatNum(db.track_features_building)} / ${formatNum(db.track_features_failed)}`);
+        setText("dbEventsScores", `${formatNum(db.user_events_total)} / ${formatNum(db.user_scores_total)}`);
+        setText("dbLatestBuilt", formatDate(db.latest_feature_built_at));
+
+        setText("vectorAvailable", vector.available ? "YES" : "NO");
+        setText("vectorCollection", vector.collection_name || "-");
+        setText("vectorPersistPath", vector.persist_path || "-");
+        setText("vectorInitError", vector.init_error || "-");
+
+        setText("runtimeEmbeddingModel", runtime.openai_embedding_model || "-");
+        setText(
+          "runtimeSceneRewrite",
+          `${runtime.openai_scene_rewrite_enabled ? "enabled" : "disabled"} (${runtime.openai_scene_model || "-"})`,
+        );
+        setText("runtimeMaxArtist", formatNum(runtime.recommender_max_per_artist));
+
+        if (health) {
+          setHealth(true, "服务在线");
+        } else {
+          setHealth(false, "服务异常");
+        }
+      }
+
+      async function refreshSummary() {
+        try {
+          const [health, summary] = await Promise.all([
+            apiRequest("GET", "/healthz", null, "GET /healthz"),
+            apiRequest(
+              "GET",
+              `/v1/debug/dashboard/summary?driver_id=${encodeURIComponent(driverId())}`,
+              null,
+              "GET /v1/debug/dashboard/summary",
+            ),
+          ]);
+          renderSummary(summary, health && health.status === "ok");
+        } catch (error) {
+          setHealth(false, `刷新失败: ${error.message}`);
+          printAction("Summary refresh error", { error: error.message }, true);
+        }
+      }
+
+      function startPolling() {
+        stopPolling();
+        const sec = Number(ui.pollSecInput.value || 10);
+        const intervalMs = Math.max(3, Math.min(120, sec)) * 1000;
+        state.pollTimer = window.setInterval(refreshSummary, intervalMs);
+        state.polling = true;
+        ui.togglePollingBtn.textContent = "暂停轮询";
+      }
+
+      function stopPolling() {
+        if (state.pollTimer) {
+          window.clearInterval(state.pollTimer);
+          state.pollTimer = null;
+        }
+        state.polling = false;
+        ui.togglePollingBtn.textContent = "恢复轮询";
+      }
+
+      function bindEvents() {
+        ui.refreshNowBtn.addEventListener("click", () => {
+          refreshSummary();
+        });
+
+        ui.togglePollingBtn.addEventListener("click", () => {
+          if (state.polling) {
+            stopPolling();
+          } else {
+            startPolling();
+          }
+        });
+
+        ui.pollSecInput.addEventListener("change", () => {
+          if (state.polling) {
+            startPolling();
+          }
+        });
+
+        ui.oauthBtn.addEventListener("click", () => {
+          const url =
+            `${apiBase()}/v1/spotify/login` +
+            `?driver_id=${encodeURIComponent(driverId())}` +
+            `&return_url=${encodeURIComponent(window.location.href)}`;
+          window.open(url, "_blank", "noopener,noreferrer");
+        });
+
+        ui.openDbViewerBtn.addEventListener("click", () => {
+          window.open(`${apiBase()}/db-viewer`, "_blank", "noopener,noreferrer");
+        });
+
+        document.getElementById("syncDriverBtn").addEventListener("click", () => {
+          try {
+            const payload = parseJsonField("decidePayload");
+            payload.driver_id = driverId();
+            ui.decidePayload.value = toPrettyJson(payload);
+          } catch (error) {
+            printAction("Decide JSON update failed", { error: error.message }, true);
+          }
+        });
+
+        document.getElementById("resetDecideBtn").addEventListener("click", () => {
+          ui.decidePayload.value = toPrettyJson(sampleDecidePayload());
+        });
+
+        document.getElementById("resetFeedbackBtn").addEventListener("click", () => {
+          ui.feedbackPayload.value = toPrettyJson(sampleFeedbackPayload());
+        });
+
+        document.getElementById("fillTrackBtn").addEventListener("click", () => {
+          if (!state.lastDecide || !Array.isArray(state.lastDecide.recommendations)) {
+            printAction("Fill track failed", { reason: "No decide response yet." }, true);
+            return;
+          }
+          const track = state.lastDecide.recommendations[0];
+          if (!track || !track.track_id) {
+            printAction("Fill track failed", { reason: "No recommendation track found." }, true);
+            return;
+          }
+          try {
+            const payload = parseJsonField("feedbackPayload");
+            payload.track_id = track.track_id;
+            payload.driver_id = driverId();
+            payload.recommendation_id = state.lastDecide.recommendation_id || payload.recommendation_id;
+            ui.feedbackPayload.value = toPrettyJson(payload);
+          } catch (error) {
+            printAction("Fill track failed", { error: error.message }, true);
+          }
+        });
+
+        document.getElementById("runSyncBtn").addEventListener("click", async () => {
+          const checks = [...document.querySelectorAll("#syncSources input[type=checkbox]")];
+          const sources = checks.filter((item) => item.checked).map((item) => item.value);
+          if (!sources.length) {
+            printAction("Sync validation", { error: "至少选择一个 source" }, true);
+            return;
+          }
+          const payload = {
+            driver_id: driverId(),
+            sources,
+            limit: Number(document.getElementById("syncLimitInput").value || 50),
+          };
+          try {
+            const result = await apiRequest(
+              "POST",
+              `/v1/debug/users/${encodeURIComponent(driverId())}/spotify/sync`,
+              payload,
+              "POST /v1/debug/users/{driver}/spotify/sync",
+            );
+            printSyncDebug(result);
+            printAction("Sync result", result.sync_result || result);
+            await refreshSummary();
+          } catch (error) {
+            printSyncDebug(
+              {
+                error: error.message,
+                request: payload,
+              },
+              true,
+            );
+            printAction("Sync failed", { error: error.message }, true);
+          }
+        });
+
+        document.getElementById("runBuildBtn").addEventListener("click", async () => {
+          const payload = {
+            driver_id: driverId(),
+            limit: Number(document.getElementById("buildLimitInput").value || 200),
+            background: Boolean(document.getElementById("backgroundBuildCheck").checked),
+            seed_from_catalog: Boolean(document.getElementById("seedCatalogCheck").checked),
+            seed_limit: Number(document.getElementById("seedLimitInput").value || 400),
+          };
+          try {
+            const result = await apiRequest(
+              "POST",
+              "/v1/track-features/build",
+              payload,
+              "POST /v1/track-features/build",
+            );
+            printAction("TrackFeature build result", result);
+            await refreshSummary();
+          } catch (error) {
+            printAction("TrackFeature build failed", { error: error.message }, true);
+          }
+        });
+
+        document.getElementById("runDecideBtn").addEventListener("click", async () => {
+          try {
+            const payload = parseJsonField("decidePayload");
+            payload.driver_id = payload.driver_id || driverId();
+            const result = await apiRequest(
+              "POST",
+              "/v1/recommendations/decide",
+              payload,
+              "POST /v1/recommendations/decide",
+            );
+            state.lastDecide = result;
+            ui.decideOutput.textContent = toPrettyJson(result);
+            printAction("Decide result", {
+              recommendation_id: result.recommendation_id,
+              candidate_source: result.candidate_source,
+              degraded: result.degraded,
+              recommendation_count: Array.isArray(result.recommendations)
+                ? result.recommendations.length
+                : 0,
+            });
+          } catch (error) {
+            printAction("Decide failed", { error: error.message }, true);
+          }
+        });
+
+        document.getElementById("runFeedbackBtn").addEventListener("click", async () => {
+          try {
+            const payload = parseJsonField("feedbackPayload");
+            payload.driver_id = payload.driver_id || driverId();
+            const result = await apiRequest(
+              "POST",
+              "/v1/recommendations/feedback",
+              payload,
+              "POST /v1/recommendations/feedback",
+            );
+            printAction("Feedback result", result);
+            await refreshSummary();
+          } catch (error) {
+            printAction("Feedback failed", { error: error.message }, true);
+          }
+        });
+      }
+
+      function init() {
+        ui.apiBaseInput.value = window.location.origin;
+        ui.decidePayload.value = toPrettyJson(sampleDecidePayload());
+        ui.feedbackPayload.value = toPrettyJson(sampleFeedbackPayload());
+        ui.syncDebugOutput.value = "等待 Run Sync 调用...";
+        bindEvents();
+        refreshSummary();
+        startPolling();
+      }
+
+      init();
+    </script>
+  </body>
+</html>

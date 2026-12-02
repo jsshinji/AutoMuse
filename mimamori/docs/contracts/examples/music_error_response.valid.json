@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "event_type is invalid",
+    "context_id": "ctx-20260423-0001",
+    "details": [
+      {
+        "field": "event_type",
+        "reason": "must be one of predefined enum values"
+      }
+    ],
+    "retryable": false
+  }
+}

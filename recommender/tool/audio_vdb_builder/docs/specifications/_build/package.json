@@ -1,0 +1,11 @@
+{
+  "name": "tan-audio-vdbbuilder-spec-ja-build",
+  "private": true,
+  "description": "Builds docs/specifications/TAN_audio_VDBBuilder_software_spec_ja_v1.0.docx",
+  "scripts": {
+    "build": "node build_spec.js"
+  },
+  "dependencies": {
+    "docx": "9.8.1"
+  }
+}

@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DB Viewer - EOS Recommender</title>
+    <style>
+      :root {
+        --bg: #f2f4f7;
+        --panel: #ffffff;
+        --line: #d8dee6;
+        --text: #1f2937;
+        --muted: #5b6776;
+        --accent: #0d9488;
+        --accent-soft: #e7f8f6;
+        --warn: #b45309;
+        --bad: #b91c1c;
+        --mono: "JetBrains Mono", "Consolas", monospace;
+        --sans: "Space Grotesk", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        color: var(--text);
+        background: linear-gradient(180deg, #f8fafc 0%, var(--bg) 100%);
+      }
+
+      .app {
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+
+      .top {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+
+      .sub {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 0.86rem;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .control {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .control label {
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      input,
+      select,
+      button,
+      textarea {
+        font: inherit;
+      }
+
+      input,
+      select,
+      textarea {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 9px 10px;
+        background: #fff;
+        color: var(--text);
+      }
+
+      button {
+        border: 1px solid transparent;
+        border-radius: 9px;
+        padding: 9px 12px;
+        background: var(--accent);
+        color: #f7fffd;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: var(--accent-soft);
+        color: #0f766e;
+        border-color: #9ad9d2;
+      }
+
+      button.warn {
+        background: #e09f3e;
+        color: #3a2500;
+      }
+
+      .span-2 {
+        grid-column: span 2;
+      }
+
+      .span-3 {
+        grid-column: span 3;
+      }
+
+      .span-4 {
+        grid-column: span 4;
+      }
+
+      .span-6 {
+        grid-column: span 6;
+      }
+
+      .layout {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+        min-height: 220px;
+      }
+
+      .panel h2 {
+        margin: 0 0 9px;
+        font-size: 1rem;
+      }
+
+      .hint {
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .toolbar {
+        display: grid;
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 8px;
+        margin: 10px 0;
+      }
+
+      .toolbar .span-1 {
+        grid-column: span 1;
+      }
+
+      .toolbar .span-2 {
+        grid-column: span 2;
+      }
+
+      .toolbar .span-3 {
+        grid-column: span 3;
+      }
+
+      .toolbar .span-4 {
+        grid-column: span 4;
+      }
+
+      .status {
+        margin: 6px 0 10px;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .status.bad {
+        color: var(--bad);
+      }
+
+      .status.warn {
+        color: var(--warn);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.76rem;
+      }
+
+      th,
+      td {
+        border-bottom: 1px solid #ebeff5;
+        padding: 7px 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--muted);
+      }
+
+      td {
+        word-break: break-word;
+      }
+
+      .table-wrap {
+        border: 1px solid #ebeff5;
+        border-radius: 10px;
+        overflow: auto;
+        max-height: 520px;
+      }
+
+      .mono {
+        font-family: var(--mono);
+      }
+
+      .json {
+        margin-top: 10px;
+      }
+
+      .json textarea {
+        width: 100%;
+        min-height: 160px;
+        max-height: 360px;
+        resize: vertical;
+        font-family: var(--mono);
+        font-size: 0.75rem;
+        line-height: 1.4;
+        background: #0f172a;
+        color: #dde8ff;
+        border-color: #243349;
+      }
+
+      .row-total {
+        font-weight: 600;
+      }
+
+      @media (max-width: 1200px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .controls {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .span-2,
+        .span-3,
+        .span-4,
+        .span-6 {
+          grid-column: span 2;
+        }
+
+        .toolbar {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .toolbar .span-1,
+        .toolbar .span-2,
+        .toolbar .span-3,
+        .toolbar .span-4 {
+          grid-column: span 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <h1>DB Viewer</h1>
+        <div class="sub">查看服务当前连接的 Postgres（含 docker `eos-postgres`）和 Chroma collection 数据。</div>
+
+        <div class="controls">
+          <div class="control span-4">
+            <label for="apiBaseInput">API Base URL</label>
+            <input id="apiBaseInput" placeholder="http://127.0.0.1:18090" />
+          </div>
+          <div class="control span-2">
+            <label for="pageSizeInput">默认每页条数</label>
+            <input id="pageSizeInput" type="number" min="1" max="200" value="50" />
+          </div>
+          <div class="control span-6">
+            <label>快捷入口</label>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button type="button" id="loadAllBtn">加载全部概览</button>
+              <button type="button" id="openDashboardBtn" class="secondary">打开 Dashboard</button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="layout">
+        <section class="panel">
+          <h2>Postgres Tables</h2>
+          <div class="hint">只允许查看白名单业务表，按默认排序分页读取。</div>
+
+          <div class="toolbar">
+            <div class="control span-3">
+              <label for="pgTableSelect">Table</label>
+              <select id="pgTableSelect"></select>
+            </div>
+            <div class="control span-2">
+              <label for="pgLimitInput">Limit</label>
+              <input id="pgLimitInput" type="number" min="1" max="500" value="50" />
+            </div>
+            <div class="control span-2">
+              <label for="pgOffsetInput">Offset</label>
+              <input id="pgOffsetInput" type="number" min="0" value="0" />
+            </div>
+            <div class="control span-3">
+              <label>Actions</label>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button type="button" id="loadPgTablesBtn" class="secondary">刷新表清单</button>
+                <button type="button" id="loadPgRowsBtn">加载行</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="control span-2">
+              <label>分页</label>
+              <button type="button" id="pgPrevBtn" class="secondary">上一页</button>
+            </div>
+            <div class="control span-2">
+              <label>&nbsp;</label>
+              <button type="button" id="pgNextBtn" class="secondary">下一页</button>
+            </div>
+            <div class="control span-4">
+              <label>统计</label>
+              <div class="status row-total" id="pgRowsSummary">-</div>
+            </div>
+            <div class="control span-2">
+              <label>最后更新时间</label>
+              <div class="status" id="pgUpdatedAt">-</div>
+            </div>
+          </div>
+
+          <div class="status" id="pgStatus">等待加载...</div>
+          <div class="table-wrap">
+            <table>
+              <thead id="pgThead"></thead>
+              <tbody id="pgTbody">
+                <tr><td class="hint">暂无数据</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="json">
+            <div class="hint">原始 JSON（便于复制排查）</div>
+            <textarea id="pgJson" readonly></textarea>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Chroma Collection</h2>
+          <div class="hint">查看向量库 records，支持分页；可选展示 embedding preview（前 8 维）。</div>
+
+          <div class="toolbar">
+            <div class="control span-2">
+              <label for="chromaLimitInput">Limit</label>
+              <input id="chromaLimitInput" type="number" min="1" max="200" value="50" />
+            </div>
+            <div class="control span-2">
+              <label for="chromaOffsetInput">Offset</label>
+              <input id="chromaOffsetInput" type="number" min="0" value="0" />
+            </div>
+            <div class="control span-2">
+              <label for="includeEmbeddingsCheck">Options</label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem">
+                <input id="includeEmbeddingsCheck" type="checkbox" />
+                include embeddings
+              </label>
+            </div>
+            <div class="control span-4">
+              <label>Actions</label>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button type="button" id="loadChromaBtn">加载 Chroma</button>
+                <button type="button" id="chromaPrevBtn" class="secondary">上一页</button>
+                <button type="button" id="chromaNextBtn" class="secondary">下一页</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="control span-4">
+              <label>Collection</label>
+              <div class="status mono" id="chromaCollectionInfo">-</div>
+            </div>
+            <div class="control span-3">
+              <label>Availability</label>
+              <div class="status" id="chromaAvailability">-</div>
+            </div>
+            <div class="control span-3">
+              <label>Rows</label>
+              <div class="status row-total" id="chromaRowsSummary">-</div>
+            </div>
+          </div>
+
+          <div class="status" id="chromaStatus">等待加载...</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>track_id</th>
+                  <th>document</th>
+                  <th>metadata</th>
+                  <th>embedding_dim</th>
+                  <th>embedding_preview</th>
+                </tr>
+              </thead>
+              <tbody id="chromaTbody">
+                <tr><td colspan="5" class="hint">暂无数据</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="json">
+            <div class="hint">原始 JSON（便于复制排查）</div>
+            <textarea id="chromaJson" readonly></textarea>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const ui = {
+        apiBaseInput: document.getElementById("apiBaseInput"),
+        pageSizeInput: document.getElementById("pageSizeInput"),
+        loadAllBtn: document.getElementById("loadAllBtn"),
+        openDashboardBtn: document.getElementById("openDashboardBtn"),
+        pgTableSelect: document.getElementById("pgTableSelect"),
+        pgLimitInput: document.getElementById("pgLimitInput"),
+        pgOffsetInput: document.getElementById("pgOffsetInput"),
+        loadPgTablesBtn: document.getElementById("loadPgTablesBtn"),
+        loadPgRowsBtn: document.getElementById("loadPgRowsBtn"),
+        pgPrevBtn: document.getElementById("pgPrevBtn"),
+        pgNextBtn: document.getElementById("pgNextBtn"),
+        pgRowsSummary: document.getElementById("pgRowsSummary"),
+        pgUpdatedAt: document.getElementById("pgUpdatedAt"),
+        pgStatus: document.getElementById("pgStatus"),
+        pgThead: document.getElementById("pgThead"),
+        pgTbody: document.getElementById("pgTbody"),
+        pgJson: document.getElementById("pgJson"),
+        chromaLimitInput: document.getElementById("chromaLimitInput"),
+        chromaOffsetInput: document.getElementById("chromaOffsetInput"),
+        includeEmbeddingsCheck: document.getElementById("includeEmbeddingsCheck"),
+        loadChromaBtn: document.getElementById("loadChromaBtn"),
+        chromaPrevBtn: document.getElementById("chromaPrevBtn"),
+        chromaNextBtn: document.getElementById("chromaNextBtn"),
+        chromaCollectionInfo: document.getElementById("chromaCollectionInfo"),
+        chromaAvailability: document.getElementById("chromaAvailability"),
+        chromaRowsSummary: document.getElementById("chromaRowsSummary"),
+        chromaStatus: document.getElementById("chromaStatus"),
+        chromaTbody: document.getElementById("chromaTbody"),
+        chromaJson: document.getElementById("chromaJson"),
+      };
+
+      function apiBase() {
+        const value = (ui.apiBaseInput.value || "").trim();
+        if (value) return value.replace(/\/$/, "");
+        return window.location.origin.replace(/\/$/, "");
+      }
+
+      function fmtDate(value) {
+        if (!value) return "-";
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) return String(value);
+        return d.toLocaleString();
+      }
+
+      function fmtNum(value) {
+        if (value === null || value === undefined) return "-";
+        const n = Number(value);
+        if (Number.isFinite(n)) return n.toLocaleString();
+        return String(value);
+      }
+
+      function shorten(value, max = 180) {
+        const text = String(value ?? "");
+        if (text.length <= max) return text;
+        return `${text.slice(0, max)}...`;
+      }
+
+      async function apiGet(path) {
+        const url = `${apiBase()}${path}`;
+        const response = await fetch(url);
+        const text = await response.text();
+        let data = null;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          data = text;
+        }
+        if (!response.ok) {
+          const msg = typeof data === "string" ? data : JSON.stringify(data || {});
+          throw new Error(`GET ${path} failed (${response.status}): ${msg}`);
+        }
+        return data;
+      }
+
+      function setStatus(el, message, level = "normal") {
+        el.textContent = message;
+        el.classList.remove("bad", "warn");
+        if (level === "bad") el.classList.add("bad");
+        if (level === "warn") el.classList.add("warn");
+      }
+
+      async function loadTables() {
+        try {
+          setStatus(ui.pgStatus, "加载表清单中...");
+          const data = await apiGet("/v1/debug/db/tables");
+          const tables = Array.isArray(data?.tables) ? data.tables : [];
+          if (!tables.length) {
+            ui.pgTableSelect.innerHTML = "";
+            setStatus(ui.pgStatus, "未发现可查看的表", "warn");
+            return;
+          }
+
+          ui.pgTableSelect.innerHTML = tables
+            .map((item) => {
+              const label = `${item.table_name} (${fmtNum(item.row_count)})`;
+              return `<option value="${item.table_name}">${label}</option>`;
+            })
+            .join("");
+          setStatus(ui.pgStatus, `表清单已加载 (${tables.length} 张)`);
+        } catch (error) {
+          setStatus(ui.pgStatus, `表清单加载失败: ${error.message}`, "bad");
+        }
+      }
+
+      function renderPgRows(response) {
+        const rows = Array.isArray(response?.rows) ? response.rows : [];
+        const columns = rows.length ? Object.keys(rows[0]) : [];
+        ui.pgRowsSummary.textContent = `table=${response.table_name} total=${fmtNum(response.total_rows)} page=${fmtNum(rows.length)}`;
+        ui.pgUpdatedAt.textContent = fmtDate(response.generated_at_utc);
+
+        if (!columns.length) {
+          ui.pgThead.innerHTML = "<tr><th>no columns</th></tr>";
+          ui.pgTbody.innerHTML = '<tr><td class="hint">无记录</td></tr>';
+          return;
+        }
+
+        ui.pgThead.innerHTML = `<tr>${columns.map((col) => `<th>${col}</th>`).join("")}</tr>`;
+        ui.pgTbody.innerHTML = rows
+          .map((row) => {
+            const cells = columns
+              .map((col) => {
+                const value = row[col];
+                const text =
+                  typeof value === "object" && value !== null
+                    ? JSON.stringify(value)
+                    : String(value ?? "");
+                return `<td class="mono">${shorten(text, 280)}</td>`;
+              })
+              .join("");
+            return `<tr>${cells}</tr>`;
+          })
+          .join("");
+
+        ui.pgJson.value = JSON.stringify(response, null, 2);
+      }
+
+      async function loadPgRows() {
+        const table = ui.pgTableSelect.value;
+        if (!table) {
+          setStatus(ui.pgStatus, "请先加载并选择 table", "warn");
+          return;
+        }
+        const limit = Math.max(1, Math.min(500, Number(ui.pgLimitInput.value || 50)));
+        const offset = Math.max(0, Number(ui.pgOffsetInput.value || 0));
+        try {
+          setStatus(ui.pgStatus, `加载 ${table} rows...`);
+          const data = await apiGet(
+            `/v1/debug/db/table/${encodeURIComponent(table)}?limit=${limit}&offset=${offset}`,
+          );
+          renderPgRows(data);
+          setStatus(ui.pgStatus, `已加载 ${table} rows`);
+        } catch (error) {
+          setStatus(ui.pgStatus, `加载 rows 失败: ${error.message}`, "bad");
+        }
+      }
+
+      function renderChromaRows(response) {
+        const rows = Array.isArray(response?.rows) ? response.rows : [];
+        ui.chromaCollectionInfo.textContent =
+          `${response.collection_name || "-"} @ ${response.persist_path || "-"}`;
+        ui.chromaAvailability.textContent = response.available
+          ? "available"
+          : `unavailable${response.init_error ? ` (${response.init_error})` : ""}`;
+        ui.chromaRowsSummary.textContent =
+          `total=${fmtNum(response.total_rows)} page=${fmtNum(rows.length)} offset=${fmtNum(
+            response.offset,
+          )}`;
+
+        if (!rows.length) {
+          ui.chromaTbody.innerHTML = '<tr><td colspan="5" class="hint">无记录</td></tr>';
+        } else {
+          ui.chromaTbody.innerHTML = rows
+            .map((row) => {
+              const metadata = JSON.stringify(row.metadata ?? {});
+              const preview = Array.isArray(row.embedding_preview)
+                ? JSON.stringify(row.embedding_preview)
+                : "-";
+              return `
+                <tr>
+                  <td class="mono">${shorten(row.track_id, 80)}</td>
+                  <td class="mono">${shorten(row.document ?? "", 220)}</td>
+                  <td class="mono">${shorten(metadata, 220)}</td>
+                  <td class="mono">${row.embedding_dim ?? "-"}</td>
+                  <td class="mono">${shorten(preview, 160)}</td>
+                </tr>
+              `;
+            })
+            .join("");
+        }
+
+        ui.chromaJson.value = JSON.stringify(response, null, 2);
+      }
+
+      async function loadChromaRows() {
+        const limit = Math.max(1, Math.min(200, Number(ui.chromaLimitInput.value || 50)));
+        const offset = Math.max(0, Number(ui.chromaOffsetInput.value || 0));
+        const includeEmbeddings = ui.includeEmbeddingsCheck.checked;
+        try {
+          setStatus(ui.chromaStatus, "加载 Chroma rows...");
+          const data = await apiGet(
+            `/v1/debug/chroma/rows?limit=${limit}&offset=${offset}&include_embeddings=${includeEmbeddings}`,
+          );
+          renderChromaRows(data);
+          if (!data.available) {
+            setStatus(
+              ui.chromaStatus,
+              `Chroma 不可用${data.init_error ? `: ${data.init_error}` : ""}`,
+              "warn",
+            );
+          } else {
+            setStatus(ui.chromaStatus, "Chroma rows 已加载");
+          }
+        } catch (error) {
+          setStatus(ui.chromaStatus, `加载 Chroma 失败: ${error.message}`, "bad");
+        }
+      }
+
+      function bindEvents() {
+        ui.loadAllBtn.addEventListener("click", async () => {
+          await Promise.all([loadTables(), loadChromaRows()]);
+          await loadPgRows();
+        });
+
+        ui.openDashboardBtn.addEventListener("click", () => {
+          window.open(`${apiBase()}/dashboard`, "_blank", "noopener,noreferrer");
+        });
+
+        ui.loadPgTablesBtn.addEventListener("click", loadTables);
+        ui.loadPgRowsBtn.addEventListener("click", loadPgRows);
+
+        ui.pgPrevBtn.addEventListener("click", async () => {
+          const limit = Math.max(1, Number(ui.pgLimitInput.value || 50));
+          const offset = Math.max(0, Number(ui.pgOffsetInput.value || 0) - limit);
+          ui.pgOffsetInput.value = String(offset);
+          await loadPgRows();
+        });
+
+        ui.pgNextBtn.addEventListener("click", async () => {
+          const limit = Math.max(1, Number(ui.pgLimitInput.value || 50));
+          const offset = Math.max(0, Number(ui.pgOffsetInput.value || 0) + limit);
+          ui.pgOffsetInput.value = String(offset);
+          await loadPgRows();
+        });
+
+        ui.chromaPrevBtn.addEventListener("click", async () => {
+          const limit = Math.max(1, Number(ui.chromaLimitInput.value || 50));
+          const offset = Math.max(0, Number(ui.chromaOffsetInput.value || 0) - limit);
+          ui.chromaOffsetInput.value = String(offset);
+          await loadChromaRows();
+        });
+
+        ui.chromaNextBtn.addEventListener("click", async () => {
+          const limit = Math.max(1, Number(ui.chromaLimitInput.value || 50));
+          const offset = Math.max(0, Number(ui.chromaOffsetInput.value || 0) + limit);
+          ui.chromaOffsetInput.value = String(offset);
+          await loadChromaRows();
+        });
+
+        ui.pageSizeInput.addEventListener("change", () => {
+          const size = Math.max(1, Math.min(200, Number(ui.pageSizeInput.value || 50)));
+          ui.pgLimitInput.value = String(Math.min(500, size));
+          ui.chromaLimitInput.value = String(size);
+        });
+      }
+
+      async function init() {
+        ui.apiBaseInput.value = window.location.origin;
+        const defaultSize = Math.max(1, Math.min(200, Number(ui.pageSizeInput.value || 50)));
+        ui.pgLimitInput.value = String(Math.min(500, defaultSize));
+        ui.chromaLimitInput.value = String(defaultSize);
+
+        bindEvents();
+        await loadTables();
+        await loadPgRows();
+        await loadChromaRows();
+      }
+
+      init();
+    </script>
+  </body>
+</html>
+

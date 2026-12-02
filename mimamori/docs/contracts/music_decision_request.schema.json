@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_decision_request.schema.json",
+  "title": "MusicDecisionRequest",
+  "type": "object",
+  "required": [
+    "context_id",
+    "timestamp_utc",
+    "intent",
+    "event_type",
+    "user_profile",
+    "current_state",
+    "driving_context",
+    "environment"
+  ],
+  "properties": {
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "intent": {
+      "type": "string",
+      "const": "music_mood_regulation"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "stress_high",
+        "fatigue_high",
+        "continuous_drive_long",
+        "manual_request",
+        "unsafe_scene"
+      ]
+    },
+    "execution_mode": {
+      "type": "string",
+      "enum": [
+        "autoplay",
+        "recommend_only"
+      ],
+      "default": "autoplay"
+    },
+    "policy_constraints": {
+      "type": "object",
+      "properties": {
+        "avoid_high_arousal": {
+          "type": "boolean"
+        },
+        "autoplay_allowed": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "user_profile": {
+      "type": "object",
+      "required": [
+        "driver_id",
+        "age_band",
+        "music_preferences",
+        "driving_preferences"
+      ],
+      "properties": {
+        "driver_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "age_band": {
+          "type": "string",
+          "pattern": "^[0-9]{2}-[0-9]{2}$"
+        },
+        "music_preferences": {
+          "type": "object",
+          "required": [
+            "preferred_genres",
+            "disliked_genres",
+            "familiar_artists"
+          ],
+          "properties": {
+            "preferred_genres": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "disliked_genres": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "familiar_artists": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "driving_preferences": {
+          "type": "object",
+          "required": [
+            "prefers_calm_voice",
+            "music_during_highway"
+          ],
+          "properties": {
+            "prefers_calm_voice": {
+              "type": "boolean"
+            },
+            "music_during_highway": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "current_state": {
+      "type": "object",
+      "required": [
+        "emotion",
+        "fatigue",
+        "stress",
+        "vitals"
+      ],
+      "properties": {
+        "emotion": {
+          "type": "object",
+          "required": [
+            "label",
+            "score"
+          ],
+          "properties": {
+            "label": {
+              "type": "string",
+              "enum": [
+                "calm",
+                "anxious",
+                "drowsy",
+                "irritated"
+              ]
+            },
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "fatigue": {
+          "type": "object",
+          "required": [
+            "score"
+          ],
+          "properties": {
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "stress": {
+          "type": "object",
+          "required": [
+            "score"
+          ],
+          "properties": {
+            "score": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "vitals": {
+          "type": "object",
+          "required": [
+            "heart_rate_bpm"
+          ],
+          "properties": {
+            "heart_rate_bpm": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 220
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "driving_context": {
+      "type": "object",
+      "required": [
+        "road_type",
+        "speed_kmh",
+        "traffic_density",
+        "continuous_drive_min"
+      ],
+      "properties": {
+        "road_type": {
+          "type": "string",
+          "enum": [
+            "highway",
+            "urban",
+            "local"
+          ]
+        },
+        "speed_kmh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 240
+        },
+        "traffic_density": {
+          "type": "string",
+          "enum": [
+            "low",
+            "moderate",
+            "high"
+          ]
+        },
+        "continuous_drive_min": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440
+        }
+      },
+      "additionalProperties": false
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "weather",
+        "local_time",
+        "cabin_mode"
+      ],
+      "properties": {
+        "weather": {
+          "type": "string",
+          "enum": [
+            "clear",
+            "rain",
+            "light_rain",
+            "snow"
+          ]
+        },
+        "local_time": {
+          "type": "string",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+        },
+        "cabin_mode": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "quiet",
+            "focus"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

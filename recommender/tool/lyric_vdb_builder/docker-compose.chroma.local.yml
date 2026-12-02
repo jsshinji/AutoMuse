@@ -1,0 +1,20 @@
+# Chroma for the local LLM embedding model (Ollama qwen3-embedding:4b, 2560 dims).
+# The OpenAI embedding model has its own instance: docker-compose.chroma.yml (8000).
+#
+# Same project name as the other compose files; the service, container and
+# volume (tool_chroma_local_data) are separate, so the two instances never
+# share data.
+name: tool
+
+services:
+  chroma_local:
+    image: chromadb/chroma
+    container_name: VectorDB_chroma_local
+    restart: unless-stopped
+    ports:
+      - "8100:8000"
+    volumes:
+      - chroma_local_data:/data
+
+volumes:
+  chroma_local_data:

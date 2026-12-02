@@ -1,0 +1,16 @@
+{
+  "context_id": "ctx-20260423-0001",
+  "observe_at_sec": 30,
+  "current_state_delta": {
+    "heart_rate_bpm_delta": -4,
+    "stress_score_delta": -0.12,
+    "emotion_score_delta": -0.08
+  },
+  "user_action": "accept",
+  "playback_snapshot": {
+    "is_playing": true,
+    "track_id": "spotify:track:001",
+    "position_ms": 30000
+  },
+  "ingested_at_utc": "2026-04-23T03:21:00Z"
+}

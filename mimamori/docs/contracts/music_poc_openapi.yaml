@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: EOS Music Mood Regulation PoC API
+  version: 0.1.0
+  description: Minimal APIs for decision, playback execution, and observation ingestion.
+servers:
+  - url: http://localhost:18080
+paths:
+  /poc/music/decision:
+    post:
+      summary: Build music decision from context
+      operationId: postMusicDecision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./music_decision_request.schema.json
+      responses:
+        "200":
+          description: Decision created
+          content:
+            application/json:
+              schema:
+                $ref: ./music_decision_response.schema.json
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "409":
+          description: Idempotency conflict
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "422":
+          description: Policy conflict
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "503":
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+  /poc/music/playback/execute:
+    post:
+      summary: Execute playback action
+      operationId: postPlaybackExecute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./music_playback_execute_request.schema.json
+      responses:
+        "200":
+          description: Playback action processed
+          content:
+            application/json:
+              schema:
+                $ref: ./music_playback_execute_response.schema.json
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "409":
+          description: Idempotency conflict
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "503":
+          description: Provider unavailable
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+  /poc/music/observation/ingest:
+    post:
+      summary: Ingest post-recommendation observation
+      operationId: postObservationIngest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./music_observation_ingest_request.schema.json
+      responses:
+        "200":
+          description: Observation ingested
+          content:
+            application/json:
+              schema:
+                $ref: ./music_observation_ingest_response.schema.json
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "409":
+          description: Duplicate observation
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json

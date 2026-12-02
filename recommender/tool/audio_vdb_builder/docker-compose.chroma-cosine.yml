@@ -1,0 +1,13 @@
+services:
+  chroma-cosine:
+    image: ${CHROMA_COSINE_IMAGE:-chromadb/chroma:1.5.9}
+    container_name: ${CHROMA_COSINE_CONTAINER_NAME:-VectorDB_chroma_cosine}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CHROMA_COSINE_PORT:-8001}:8000"
+    volumes:
+      - chroma_cosine_data:/data
+
+volumes:
+  chroma_cosine_data:
+    name: tan_audio_vdb_chroma_cosine_data

@@ -1,0 +1,18 @@
+# Each project keeps its own .gitignore; these are repo-wide safety nets.
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Editors and Office lock files
+.idea/
+.vscode/
+~$*

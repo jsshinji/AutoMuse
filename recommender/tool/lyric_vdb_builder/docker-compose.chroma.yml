@@ -1,0 +1,19 @@
+# Chroma for the OpenAI embedding model (text-embedding-3-small, 1536 dims).
+# The local LLM embedding model has its own instance: docker-compose.chroma.local.yml (8100).
+#
+# Pinned to the pre-move directory name (tool/) so existing volumes
+# tool_pgdata / tool_chroma_data keep being used after the move to tool/lyric_vdb_builder/.
+name: tool
+
+services:
+  chroma:
+    image: chromadb/chroma
+    container_name: VectorDB_chroma
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_data:/data
+
+volumes:
+  chroma_data:

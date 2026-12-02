@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Test Vector DB</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260606-3" />
+  </head>
+  <body>
+    <main class="container">
+      <div class="page-head">
+        <h1>Vector DB Console</h1>
+        <a class="nav-link" href="/">Back to Dashboard</a>
+        <a class="nav-link" href="/db">Open DB Page</a>
+      </div>
+
+      <section class="panel">
+        <h2>Vector DB</h2>
+        <p id="vector-db-status">Ready.</p>
+        <div class="field-row">
+          <label class="field-inline" for="vector-batch-size">
+            batch-size
+            <input id="vector-batch-size" type="number" min="1" max="128" step="1" value="4" />
+          </label>
+          <label class="field-inline" for="vector-max-batches">
+            max-batches
+            <input id="vector-max-batches" type="number" min="1" max="100" step="1" value="2" />
+          </label>
+        </div>
+        <div class="actions">
+          <button id="btn-vector-build-embeddings">build embeddings</button>
+          <button id="btn-vector-preview">peak DB</button>
+          <button id="btn-vector-main-db-preview">main DB check</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Vector DB Output</h2>
+        <textarea id="vector-db-output" rows="14" spellcheck="false"></textarea>
+      </section>
+
+      <section class="panel">
+        <h2>Vector DB Preview</h2>
+        <pre id="vector-db-preview" class="json-preview">Click peak DB to load the top 25 Chroma records.</pre>
+      </section>
+
+      <section class="panel">
+        <h2>Main DB Reconcile Preview</h2>
+        <pre id="vector-main-db-preview" class="json-preview">
+Click main DB check to load the top 25 music.embeddings rows.
+        </pre>
+      </section>
+    </main>
+    <script src="/static/vector_db.js?v=20260606-3"></script>
+  </body>
+  </html>

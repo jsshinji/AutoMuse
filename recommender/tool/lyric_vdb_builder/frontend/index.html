@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Test Dashboard</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260705-1" />
+  </head>
+  <body>
+    <main class="container">
+      <div class="page-head">
+        <h1>API Test Dashboard</h1>
+        <a class="nav-link" href="/db">Open DB Page</a>
+        <a class="nav-link" href="/vector-db">Open Vector DB Page</a>
+      </div>
+
+      <section class="panel">
+        <h2>Spotify</h2>
+        <p id="spotify-status">Loading status...</p>
+        <div class="actions">
+          <button id="btn-login">Login with Spotify</button>
+          <button id="btn-refresh">Refresh Token</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>get user info</h2>
+        <div class="actions">
+          <button data-endpoint="/api/spotify/recently-played">recently_played</button>
+          <button data-endpoint="/api/spotify/saved-tracks">saved_tracks</button>
+          <button data-endpoint="/api/spotify/playlists">playlists</button>
+          <button id="btn-playlist-items">get items from Playlists</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Output</h2>
+        <textarea id="output" rows="24" spellcheck="false"></textarea>
+      </section>
+
+      <section class="panel">
+        <h2>Playlists</h2>
+        <ul id="playlists-list" class="playlist-list">
+          <li class="playlist-empty">Click playlists button to load data.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>items from Playlists</h2>
+        <ul id="playlist-items-list" class="playlist-list">
+          <li class="playlist-empty">Click get items from Playlists to load data.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>LRCLIB</h2>
+        <div class="field-row">
+          <label class="field-inline slider-field" for="lyrics-limit">
+            Tracks per search
+            <input id="lyrics-limit" type="range" min="1" max="50" value="10" />
+            <output id="lyrics-limit-value" for="lyrics-limit">10</output>
+          </label>
+        </div>
+        <div class="actions">
+          <button id="btn-search-write-lyrics">search and write lyrics</button>
+        </div>
+        <label class="field-label" for="songs-output">songs</label>
+        <textarea id="songs-output" rows="10" spellcheck="false"></textarea>
+        <label class="field-label" for="lrclib-response-output">lrclib Response</label>
+        <textarea id="lrclib-response-output" rows="16" spellcheck="false"></textarea>
+      </section>
+    </main>
+    <script src="/static/app.js?v=20260705-1"></script>
+  </body>
+  </html>

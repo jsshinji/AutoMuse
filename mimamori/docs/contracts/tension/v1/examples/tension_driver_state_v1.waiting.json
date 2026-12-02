@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "source": "TAN_tension",
+  "session_id": "6bb3d11e-770f-4e80-87d4-b18a60c1d79b",
+  "sequence": 0,
+  "mode": "realtime",
+  "is_live": true,
+  "running": true,
+  "measurement_status": "waiting",
+  "freshness": {
+    "updated_at_utc": null,
+    "server_time_utc": "2026-07-25T09:30:17Z",
+    "age_sec": null,
+    "stale_after_sec": 15
+  },
+  "measurement": {
+    "au": {
+      "level": null
+    },
+    "rri": {
+      "field": "tensionace",
+      "value": null,
+      "level": null,
+      "source_timestamp_raw": null,
+      "received_at_utc": null
+    },
+    "fusion": {
+      "level": null
+    }
+  },
+  "quality": {
+    "au": {
+      "valid": false,
+      "success": null,
+      "confidence": null,
+      "age_sec": null
+    },
+    "rri": {
+      "valid": false,
+      "source_status": "no_data",
+      "age_sec": null
+    },
+    "fusion": {
+      "valid": false
+    },
+    "reasons": [
+      "waiting_for_au",
+      "waiting_for_rri",
+      "fusion_unavailable"
+    ]
+  }
+}

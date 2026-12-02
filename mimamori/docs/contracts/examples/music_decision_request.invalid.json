@@ -1,0 +1,43 @@
+{
+  "context_id": "",
+  "timestamp_utc": "2026/04/23 03:20:00",
+  "intent": "music_recommendation",
+  "event_type": "stress_very_high",
+  "user_profile": {
+    "driver_id": "driver_001",
+    "age_band": "30-39",
+    "music_preferences": {
+      "preferred_genres": ["jazz"]
+    },
+    "driving_preferences": {
+      "prefers_calm_voice": true,
+      "music_during_highway": true
+    }
+  },
+  "current_state": {
+    "emotion": {
+      "label": "panic",
+      "score": 1.2
+    },
+    "fatigue": {
+      "score": -0.1
+    },
+    "stress": {
+      "score": 0.68
+    },
+    "vitals": {
+      "heart_rate_bpm": 500
+    }
+  },
+  "driving_context": {
+    "road_type": "mountain",
+    "speed_kmh": -10,
+    "traffic_density": "heavy",
+    "continuous_drive_min": 85
+  },
+  "environment": {
+    "weather": "fog",
+    "local_time": "19-20",
+    "cabin_mode": "sport"
+  }
+}

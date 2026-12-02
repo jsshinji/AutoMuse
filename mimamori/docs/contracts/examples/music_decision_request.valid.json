@@ -1,0 +1,50 @@
+{
+  "context_id": "ctx-20260423-0001",
+  "timestamp_utc": "2026-04-23T03:20:00Z",
+  "intent": "music_mood_regulation",
+  "event_type": "stress_high",
+  "execution_mode": "autoplay",
+  "policy_constraints": {
+    "avoid_high_arousal": true,
+    "autoplay_allowed": true
+  },
+  "user_profile": {
+    "driver_id": "driver_001",
+    "age_band": "30-39",
+    "music_preferences": {
+      "preferred_genres": ["jazz", "lofi"],
+      "disliked_genres": ["hard_metal"],
+      "familiar_artists": ["artist_a", "artist_b"]
+    },
+    "driving_preferences": {
+      "prefers_calm_voice": true,
+      "music_during_highway": true
+    }
+  },
+  "current_state": {
+    "emotion": {
+      "label": "anxious",
+      "score": 0.72
+    },
+    "fatigue": {
+      "score": 0.31
+    },
+    "stress": {
+      "score": 0.68
+    },
+    "vitals": {
+      "heart_rate_bpm": 92
+    }
+  },
+  "driving_context": {
+    "road_type": "highway",
+    "speed_kmh": 96,
+    "traffic_density": "moderate",
+    "continuous_drive_min": 85
+  },
+  "environment": {
+    "weather": "light_rain",
+    "local_time": "19:20",
+    "cabin_mode": "normal"
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_decision_response.schema.json",
+  "title": "MusicDecisionResponse",
+  "type": "object",
+  "required": [
+    "context_id",
+    "decision",
+    "music_strategy",
+    "recommendations",
+    "playback_action"
+  ],
+  "properties": {
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "type": "object",
+      "required": [
+        "target_effect",
+        "reason",
+        "confidence"
+      ],
+      "properties": {
+        "target_effect": {
+          "type": "string",
+          "enum": [
+            "calm_down",
+            "refresh_up"
+          ]
+        },
+        "reason": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "music_strategy": {
+      "type": "object",
+      "required": [
+        "tempo_bpm_range",
+        "energy_level",
+        "valence",
+        "genre_bias",
+        "avoid"
+      ],
+      "properties": {
+        "tempo_bpm_range": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 40,
+            "maximum": 220
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "energy_level": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "valence": {
+          "type": "string",
+          "enum": [
+            "positive",
+            "neutral",
+            "negative"
+          ]
+        },
+        "genre_bias": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "avoid": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "recommendations": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "track_id",
+          "title",
+          "artist",
+          "why"
+        ],
+        "properties": {
+          "track_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "artist": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "playback_action": {
+      "type": "object",
+      "required": [
+        "action",
+        "autoplay"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "play",
+            "pause",
+            "switch",
+            "none"
+          ]
+        },
+        "autoplay": {
+          "type": "boolean"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "track_id": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "degraded": {
+      "type": "boolean",
+      "default": false
+    },
+    "trace": {
+      "type": "object",
+      "properties": {
+        "rule_hits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "status"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "timeout",
+                  "error"
+                ]
+              },
+              "latency_ms": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

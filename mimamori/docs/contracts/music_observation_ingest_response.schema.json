@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_observation_ingest_response.schema.json",
+  "title": "MusicObservationIngestResponse",
+  "type": "object",
+  "required": [
+    "context_id",
+    "observe_at_sec",
+    "result",
+    "stored_at_utc"
+  ],
+  "properties": {
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observe_at_sec": {
+      "type": "integer",
+      "enum": [
+        30,
+        120
+      ]
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "duplicate",
+        "rejected"
+      ]
+    },
+    "stored_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "message": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

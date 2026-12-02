@@ -1,0 +1,345 @@
+{
+  "ui": {
+    "title": "配置编辑器（backend/.env）",
+    "intro": "保存的内容在重启相应进程后生效。仍然可以直接手工编辑 .env。",
+    "language": "语言",
+    "file_label": "配置文件",
+    "last_modified": "最后修改",
+    "file_missing": "文件不存在。下方表单显示的是 .env.example 的内容。点击“保存”会以 .env.example 为基础、并应用表单中的修改，生成完整的 .env。",
+    "create_from_example": "从 .env.example 创建",
+    "reload": "重新加载（放弃修改）",
+    "validate": "校验并显示差异",
+    "save": "保存",
+    "confirm_high_risk": "我已了解高风险变更的后果，确认保存",
+    "preset": "运行模式预设",
+    "apply_preset": "应用预设",
+    "preset_hint": "预设只修改下面 4 个开关。结果投递是独立开关。",
+    "detected_mode": "当前判定：{mode}",
+    "mode_custom": "自定义（不会按预期运行的组合）",
+    "executing_preset": "该模式会真实控制播放。",
+    "advanced": "高级参数（{count}）",
+    "key": "键",
+    "default": "默认值：{value}",
+    "range": "范围：{range}",
+    "requires": "前提：{keys}",
+    "pending_signoff": "取值待业务确认",
+    "risk_high": "高风险",
+    "risk_caution": "注意",
+    "locked": "已锁定：{reason}",
+    "secret_set": "已设置。留空表示保持不变。",
+    "secret_unset": "未设置",
+    "clear_secret": "清除该值",
+    "findings_title": "文件检查结果",
+    "env_override": "被进程环境变量覆盖的键（.env 中的值不会生效）：{keys}",
+    "env_override_note": "这里按本界面自身的进程环境判断。如果 backend 在其他环境中启动，请同时检查那个环境。",
+    "unknown_key": "未知键：{key}（是否应为 {suggestion}？）",
+    "unknown_key_plain": "未知键：{key}",
+    "retired_key": "已废弃的键：{key}（不再被读取，可以从文件中删除）。{reason}",
+    "duplicate_key": "重复的键（最后一行生效）：{keys}",
+    "expanded": "值中含有 ${{...}} 的键（backend 使用展开后的值，与本界面显示的不同）：{keys}",
+    "parse_error": "无法解析的行（会被忽略）：{lines}",
+    "no_findings": "未发现问题。",
+    "no_changes": "没有修改。",
+    "changes": "修改 {count} 项：{keys}",
+    "validation_ok": "校验通过：可以保存。",
+    "errors_title": "错误（无法保存）",
+    "warnings_title": "警告",
+    "high_risk_title": "高风险变更（保存前需要确认）：{keys}",
+    "confirm_required": "存在高风险变更。请勾选确认后再保存。",
+    "concurrent": "加载后文件已被外部修改。请重新加载后再操作。",
+    "saved": "已保存。",
+    "backup": "备份：{path}",
+    "restart_required": "需要重启才能生效：{targets}",
+    "diff_title": "差异",
+    "diff_empty": "没有差异。",
+    "render_error": "写入内容校验失败，已中止保存：{detail}",
+    "model_error": "配置整体一致性错误",
+    "missing_keys": "文件中缺少的键 {count} 个（当前按代码默认值运行）：{keys}",
+    "missing_keys_note": "如需得到可以直接带到其他环境的完整 .env，请勾选“同时写入文件中缺少的键”后保存。写入的是当前实际生效的值，运行行为不会改变。",
+    "fill_missing": "同时写入文件中缺少的键（{count} 个，取当前实际生效的值）",
+    "will_fill": "将以当前实际生效的值补写文件中缺少的 {count} 个键。",
+    "will_create": "保存时将新建 .env（以 .env.example 为基础并应用表单中的修改）。",
+    "created": "已新建 .env。",
+    "filled": "补写的键：{count} 个"
+  },
+  "process": {
+    "backend": "backend",
+    "tension_bridge": "TAN_tension bridge",
+    "fusion_probe": "Fusion 覆盖率探针"
+  },
+  "group": {
+    "run_mode": "运行模式",
+    "base": "基础服务",
+    "spotify": "Spotify",
+    "recommender": "推荐与反馈",
+    "tension_bridge": "TAN_tension bridge",
+    "observation": "播放观测",
+    "forward": "结果投递",
+    "intervention": "持续干预",
+    "runtime": "运行时 / lease"
+  },
+  "preset": {
+    "default_demo": "基础演示（全部关闭）",
+    "observation_only": "仅播放观测",
+    "phase_a_shadow": "Phase A shadow（只评估）",
+    "phase_b_execute": "Phase B 固定队列执行",
+    "phase_c_rerecommend": "Phase C 执行并重新推荐"
+  },
+  "rule": {
+    "loop_without_observation": "干预循环已开启但播放观测关闭。循环没有样本源，不会启动。",
+    "rerecommend_without_execute": "重新推荐已开启但执行干预关闭。刷新器只在执行器中装配，不会生效。",
+    "forward_without_observation": "结果投递已开启但播放观测关闭。不会产生新的 outcome，没有可投递的内容。",
+    "takeover_enabled": "INTERVENTION_OBSERVE_TAKEOVER 为 true。隐私审查通过前不得开启此项，请确认 .env 是否被手工修改。",
+    "band_changed_without_rule_version": "目标区间已修改，但规则版本未变。修改前后的达成率会被当作同一规则比较。",
+    "bridge_send_mode": "bridge 已开启且 dry-run 关闭。此时不加 --send 时 bridge 会拒绝启动，加 --send 时会真实发送决策（tension_bridge_start.bat 以 --dry-run 启动）。发送前请确认 driver context 满足发送模式的条件。",
+    "tension_url_mismatch": "播放观测与 bridge 指向不同的 TAN_tension。请确认是否有意如此。"
+  },
+  "lock": {
+    "privacy_review": "隐私审查通过前锁定"
+  },
+  "retired": {
+    "spotify_oauth_in_recommender": "Spotify OAuth 由 TAN_recommender 处理；需与 Spotify 控制台登记值一致的回调地址是 TAN_recommender .env 中的 SPOTIFY_REDIRECT_URI。"
+  },
+  "preflight": {
+    "title": "部署前检查（.env 以外的部分）",
+    "intro": "从本机确认 **.env 指向的东西是否真的已经就绪**。使用表单中的值（包括尚未保存的），只做检查，不修改任何东西。\n\n从零重新部署的顺序（在 `backend/` 下执行）：\n1. `uv sync --extra dev --extra mock-ui`（本界面能运行即已完成）\n2. 在本表单中保存 .env（文件不存在时会以 .env.example 为基础创建）\n3. 启动 PostgreSQL，并执行 `uv run alembic upgrade head` 完成迁移\n4. 准备 driver context（`config/tension_driver_context.json`）\n5. 启动 TAN_recommender 和 TAN_tension\n6. 启动 backend（`backend_start.bat`），并登录 Spotify\n7. 如需要，启动 tension bridge（`tension_bridge_start.bat`）\n\n各步骤的状态可以用下面的按钮确认。",
+    "run": "运行检查",
+    "summary": "结果：{summary}",
+    "fix_label": "处理方法",
+    "status": {
+      "ok": "正常",
+      "info": "信息",
+      "warning": "警告",
+      "error": "错误",
+      "skipped": "跳过"
+    },
+    "check": {
+      "database": "数据库",
+      "recommender": "TAN_recommender",
+      "spotify": "Spotify 登录",
+      "tension": "TAN_tension",
+      "driver_context": "driver context 文件",
+      "launcher": "backend 启动脚本",
+      "backend": "backend 进程"
+    },
+    "msg": {
+      "db_bad_url": "无法解析 DATABASE_URL。",
+      "db_not_postgres": "驱动不是 PostgreSQL（{driver}），不做检查。",
+      "db_unreachable": "无法连接 {host}:{port}，PostgreSQL 未启动。",
+      "db_missing": "数据库 {database} 不存在。",
+      "db_auth": "用户 {user} 认证失败，请检查 DATABASE_URL 中的用户名和密码。（{detail}）",
+      "db_failed": "已连接，但检查失败：{detail}",
+      "db_not_migrated": "数据库 {database} 尚未迁移（最新：{head}）。",
+      "db_at_head": "{database} 已是最新迁移（{revision}）。",
+      "db_behind": "迁移不是最新（当前：{current}，最新：{head}）。",
+      "unreachable": "无法连接 {url}。",
+      "reachable": "{url} 有响应（HTTP {code}）。",
+      "http_status": "{url} 返回 HTTP {code}。",
+      "spotify_needs_recommender": "无法连接 TAN_recommender，因此无法检查。",
+      "spotify_endpoint_missing": "TAN_recommender 上没有 /v1/spotify/player-token，请确认地址是否正确。",
+      "spotify_logged_in": "驾驶员 {driver} 已登录 Spotify。",
+      "spotify_static_only": "驾驶员 {driver} 未登录，只能依赖 SPOTIFY_TOKEN（固定令牌，约 1 小时失效）。",
+      "spotify_not_logged_in": "驾驶员 {driver} 未登录 Spotify，播放观测和干预无法读取播放状态。",
+      "tension_unreachable": "无法连接 {url}（{keys}）。",
+      "tension_ok": "{url}（{keys}）有响应。",
+      "driver_context_missing": "{path} 不存在。没有它，tension bridge 和 Fusion 覆盖率测量无法启动。",
+      "driver_context_invalid": "{path} 内容不合法：{detail}",
+      "driver_context_not_send_ready": "不满足发送模式（关闭 dry-run）的条件：{detail}",
+      "driver_context_driver_mismatch": "driver_id 为 {driver}，与 SPOTIFY_DEFAULT_DRIVER_ID（{default_driver}）不一致。",
+      "driver_context_ok": "可以读取（driver_id：{driver}）。",
+      "launcher_missing": "{path} 不存在。",
+      "launcher_reload": "播放观测已开启，但 {path} 带 --reload 或 --workers 启动，第二个进程会争夺观测循环。",
+      "launcher_port_mismatch": "启动端口 {port} 与 MUSIC_BACKEND_BASE_URL 的端口 {expected} 不一致，bridge 和 Spotify 登录将无法到达 backend。",
+      "launcher_ok": "以端口 {port} 启动。",
+      "backend_not_running": "{url} 上没有运行 backend（尚未启动时属正常）。",
+      "backend_running": "{url} 上 backend 正在运行。保存的修改需重启后生效。",
+      "check_crashed": "检查本身失败：{detail}"
+    },
+    "fix": {
+      "db_start": "已有容器时：`docker start {container}`。首次部署时（把密码替换为 DATABASE_URL 中的值）：\n\n```powershell\ndocker run -d --name {container} --restart unless-stopped -e POSTGRES_USER={user} -e POSTGRES_PASSWORD=<password> -e POSTGRES_DB={database} -p {port}:5432 postgres:16\n```\n\n启动后执行 `uv run alembic upgrade head`。",
+      "db_create": "```powershell\ndocker exec {container} createdb -U {user} {database}\nuv run alembic upgrade head\n```",
+      "db_migrate": "```powershell\nuv run alembic upgrade head\n```",
+      "recommender_start": "启动 TAN_recommender，或把“推荐与反馈”分组中的 RECOMMENDER_BASE_URL 改为实际地址。",
+      "spotify_login": "在 backend 运行的状态下，用浏览器打开 {login_url} 登录。",
+      "tension_start": "启动 TAN_tension，或把 URL 改为实际地址。",
+      "driver_context_copy": "复制示例文件后，改写为目标驾驶员的内容：\n\n```powershell\nCopy-Item \"{example}\" \"{path}\"\n```",
+      "launcher_reload": "运行观测或干预时，请以单 worker、不带 --reload 启动：`uv run uvicorn app.main:app --host 127.0.0.1 --port 18080`",
+      "backend_start": "双击 `backend_start.bat`，或执行 `uv run uvicorn app.main:app --host 127.0.0.1 --port 18080`。"
+    }
+  },
+  "field": {
+    "app_name": {"label": "应用名称"},
+    "app_env": {"label": "运行环境名"},
+    "api_prefix": {
+      "label": "API 路径前缀",
+      "note": "修改后所有端点以及 player_test.html 的 URL 都会变化。"
+    },
+    "database_url": {
+      "label": "数据库 URL",
+      "note": "asyncpg 格式的 PostgreSQL 连接串。修改后请同时确认迁移的目标库。"
+    },
+    "redis_url": {"label": "Redis URL"},
+    "llm_base_url": {"label": "LLM 服务基础 URL"},
+    "spotify_base_url": {"label": "Spotify Web API 基础 URL"},
+    "spotify_accounts_base_url": {"label": "Spotify 账户 API 基础 URL"},
+    "spotify_token": {"label": "Spotify 访问令牌（固定）"},
+    "spotify_client_id": {"label": "Spotify Client ID"},
+    "spotify_client_secret": {"label": "Spotify Client Secret"},
+    "spotify_default_driver_id": {
+      "label": "默认驾驶员 ID",
+      "note": "未指定 driver_id 的 API 调用以及观测/干预循环使用该驾驶员。"
+    },
+    "spotify_scope": {"label": "Spotify OAuth scope"},
+    "recommender_store_mode": {
+      "label": "推荐存储模式",
+      "note": "memory_db_fallback：优先内存，找不到时查询数据库。"
+    },
+    "recommender_base_url": {"label": "推荐服务（TAN_recommender）基础 URL"},
+    "recommender_timeout_ms": {"label": "推荐服务超时（ms）"},
+    "auto_observation_enabled": {
+      "label": "自动提交播放反馈",
+      "note": "player_test.html 自动提交 30 秒 / 120 秒的播放观测。不是干预开关。"
+    },
+    "playback_observation_enabled": {
+      "label": "播放观测",
+      "note": "启动轮询 TAN_tension 与 Spotify、保存被试生体数据的后台循环。是干预循环的前提。"
+    },
+    "observation_poll_interval_sec": {"label": "观测轮询间隔（秒）"},
+    "observation_pre_roll_sec": {"label": "预录缓冲长度（秒）"},
+    "observation_baseline_window_sec": {"label": "基线窗口（秒）"},
+    "observation_effect_start_sec": {
+      "label": "effect 窗口起点（秒）",
+      "note": "第一分钟包含生理滞后和上一首的残留影响，effect 窗口从其后开始。干预的评估窗口不得早于此处。"
+    },
+    "observation_min_baseline_samples": {"label": "基线最少样本数"},
+    "observation_min_effect_samples": {"label": "effect 窗口最少样本数"},
+    "observation_min_coverage_ratio": {"label": "最低覆盖率"},
+    "observation_early_skip_sec": {"label": "判定为早期跳过的秒数"},
+    "observation_late_skip_completion": {"label": "判定为后期跳过的播放比例"},
+    "observation_pause_grace_sec": {"label": "暂停宽限（秒）"},
+    "observation_lost_grace_sec": {"label": "播放信息丢失宽限（秒）"},
+    "observation_completion_grace_ms": {
+      "label": "播放完成宽限（ms）",
+      "note": "避免因淡入淡出或轮询间隔，把自然切歌误判为用户跳过。"
+    },
+    "observation_grade_threshold": {"label": "评分阈值"},
+    "observation_target_level_calm_down": {
+      "label": "calm_down 目标 Fusion 等级",
+      "note": "效果台账（oriented_gain）使用的单一目标点，与干预目标区间不是同一个值。"
+    },
+    "observation_target_level_refresh_up": {
+      "label": "refresh_up 目标 Fusion 等级",
+      "note": "效果台账（oriented_gain）使用的单一目标点，与干预目标区间不是同一个值。"
+    },
+    "observation_tension_base_url": {
+      "label": "观测读取的 TAN_tension URL",
+      "note": "通常与 bridge 的 TAN_tension URL 相同。"
+    },
+    "observation_tension_timeout_ms": {"label": "观测访问 TAN_tension 的超时（ms）"},
+    "observation_tension_max_age_sec": {"label": "可接受的快照最大时效（秒）"},
+    "observation_recommendation_lookup_window_min": {"label": "与推荐匹配的回溯时长（分钟）"},
+    "observation_include_unrecommended": {
+      "label": "同时观测非推荐曲目",
+      "note": "与推荐不对应的播放无法评分，保存其生体数据没有目的。通常保持关闭。"
+    },
+    "observation_sample_retention_days": {
+      "label": "生体样本保留天数",
+      "note": "被试来源的数据，请按研究的数据政策设置。"
+    },
+    "observation_forward_enabled": {
+      "label": "投递结果到 TAN_recommender",
+      "note": "观测结果投递（Phase 2）。只在本地采集播放观测时保持关闭。"
+    },
+    "observation_forward_interval_sec": {"label": "投递间隔（秒）"},
+    "observation_forward_batch_size": {"label": "每次投递条数"},
+    "observation_forward_max_attempts": {
+      "label": "投递最大尝试次数",
+      "note": "超过次数的行会被放弃，避免一条投递失败堵住按时间排序的队列。"
+    },
+    "intervention_loop_enabled": {
+      "label": "干预循环",
+      "note": "推荐曲播放期间持续对比 Fusion 与目标区间，并记录应采取的动作。需要开启播放观测。"
+    },
+    "intervention_execute_enabled": {
+      "label": "执行干预（真实控制播放）",
+      "note": "开启后决策会变成真实的播放命令。目标区间决定何时切歌，区间经业务确认前请勿开启。"
+    },
+    "intervention_evaluation_first_sec": {
+      "label": "首次评估时间（秒）",
+      "note": "首次评估 − 评估窗口 必须不小于 effect 窗口起点。"
+    },
+    "intervention_evaluation_interval_sec": {"label": "评估间隔（秒）"},
+    "intervention_evaluation_window_sec": {"label": "评估窗口长度（秒）"},
+    "intervention_target_hold_sec": {"label": "判定达成所需保持时间（秒）"},
+    "intervention_min_valid_samples": {"label": "评估所需最少有效样本数"},
+    "intervention_min_coverage_ratio": {"label": "评估所需最低覆盖率"},
+    "intervention_progress_threshold": {"label": "进展阈值"},
+    "intervention_confirm_evaluations": {
+      "label": "切换所需连续评估次数",
+      "note": "Fusion 是 1–5 的离散等级，要求同方向评估多次，避免单次噪声导致切歌。"
+    },
+    "intervention_min_switch_interval_sec": {"label": "最小切换间隔（秒）"},
+    "intervention_max_consecutive_unknown": {"label": "允许连续无法判定的次数"},
+    "intervention_max_verify_rebounds": {"label": "验证期允许的反弹次数"},
+    "intervention_suspend_max_sec": {"label": "挂起状态最长时间（秒）"},
+    "intervention_max_attempts": {"label": "单次干预最多尝试曲目数"},
+    "intervention_max_duration_sec": {"label": "单次干预最长时间（秒）"},
+    "intervention_observe_takeover": {
+      "label": "用户接管后继续观测",
+      "note": "会保存驾驶员自选曲目的生体数据，隐私审查通过前保持 false。为 false 时，手动播放会取消会话。"
+    },
+    "intervention_target_rule_version": {
+      "label": "目标规则版本",
+      "note": "冻结到每个会话。修改目标区间时务必同时升级。"
+    },
+    "intervention_calm_down_low": {
+      "label": "calm_down 目标区间下限",
+      "note": "用于达成判定的区间，取值待业务确认（设计 §17.3-1）。修改后请同时升级规则版本。"
+    },
+    "intervention_calm_down_high": {
+      "label": "calm_down 目标区间上限",
+      "note": "用于达成判定的区间，取值待业务确认（设计 §17.3-1）。修改后请同时升级规则版本。"
+    },
+    "intervention_refresh_up_low": {
+      "label": "refresh_up 目标区间下限",
+      "note": "用于达成判定的区间，取值待业务确认（设计 §17.3-1）。修改后请同时升级规则版本。"
+    },
+    "intervention_refresh_up_high": {
+      "label": "refresh_up 目标区间上限",
+      "note": "用于达成判定的区间，取值待业务确认（设计 §17.3-1）。修改后请同时升级规则版本。"
+    },
+    "intervention_rerecommend_enabled": {
+      "label": "按上下文重新推荐（Phase C）",
+      "note": "关闭时播放干预开始时固定的队列（与 Phase B 相同）。需要开启执行干预。"
+    },
+    "intervention_rerecommend_timeout_ms": {
+      "label": "重新推荐超时（ms）",
+      "note": "整个重新推荐的硬预算，超时后播放本地队列。不要通过增大预算掩盖延迟。"
+    },
+    "intervention_rerecommend_limit": {"label": "重新推荐请求的候选数"},
+    "loop_owner_lease_ttl_sec": {
+      "label": "循环 owner lease 的 TTL（秒）",
+      "note": "必须不小于心跳间隔的 3 倍。"
+    },
+    "loop_owner_lease_heartbeat_sec": {"label": "lease 心跳间隔（秒）"},
+    "tension_bridge_enabled": {
+      "label": "TAN_tension bridge",
+      "note": "独立进程（tension_bridge_start.bat）的配置，重启 backend 不会生效。"
+    },
+    "tension_api_base_url": {"label": "TAN_tension API URL"},
+    "tension_api_timeout_ms": {"label": "TAN_tension API 超时（ms）"},
+    "tension_poll_interval_sec": {"label": "bridge 轮询间隔（秒）"},
+    "tension_max_acceptable_age_sec": {"label": "可接受的快照最大时效（秒）"},
+    "tension_bridge_dry_run": {
+      "label": "dry-run（不发送）",
+      "note": "关闭后，没有显式 --send 参数时 bridge 不会启动；只有加 --send 时才会向 backend 真实发送决策请求。"
+    },
+    "music_backend_base_url": {"label": "bridge 发送目标 backend URL"},
+    "music_backend_timeout_ms": {"label": "发送到 backend 的超时（ms）"},
+    "tension_decision_cooldown_sec": {"label": "决策冷却时间（秒）"},
+    "tension_driver_context_file": {
+      "label": "driver context 文件",
+      "note": "相对 backend 目录的路径。本界面不编辑该文件。"
+    }
+  }
+}

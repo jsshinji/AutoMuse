@@ -1,0 +1,14 @@
+# secrets
+.env
+.spotify_tokens.json
+
+# runtime output
+data/
+logs/
+
+# deps
+node_modules/
+
+# os
+Thumbs.db
+.DS_Store

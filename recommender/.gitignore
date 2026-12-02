@@ -1,0 +1,18 @@
+.venv/
+.idea/
+.chroma/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.uv-cache/
+
+.env
+.env.*
+!.env.example
+!.env.openai.example
+!.env.local.example
+
+# P1 tag audit output: track and user rows stay out of Git
+.local/

@@ -1,0 +1,13 @@
+[project]
+name = "tan-audio-loopback"
+version = "0.1.0"
+description = "Windows WASAPI 环回录音：抓当前播放的声音存成 mp3/wav，可按静音自动分段"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "PyAudioWPatch>=0.2.12.8",
+]
+
+[tool.uv]
+# 单文件脚本，不需要打包安装自己，只用 uv 管虚拟环境和依赖
+package = false

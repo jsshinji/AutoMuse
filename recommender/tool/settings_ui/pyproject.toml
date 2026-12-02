@@ -1,0 +1,27 @@
+[project]
+name = "tan-settings-ui"
+version = "0.1.0"
+description = "Gradio GUI for the TAN recommender .env"
+requires-python = ">=3.11"
+dependencies = [
+  "tan-recommender",
+  "gradio>=6.29,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[tool.uv]
+# Only an environment is managed here; the tool itself is not installed.
+package = false
+
+[tool.uv.sources]
+# Editable is required: settings.py locates the repository .env relative to
+# its own file, which only points at the repository in an editable install.
+tan-recommender = { path = "../..", editable = true }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

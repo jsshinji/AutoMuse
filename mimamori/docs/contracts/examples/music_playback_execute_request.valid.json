@@ -1,0 +1,13 @@
+{
+  "context_id": "ctx-20260423-0001",
+  "driver_id": "driver_001",
+  "device_id": "device_01",
+  "action": "switch",
+  "track_id": "spotify:track:001",
+  "autoplay": true,
+  "policy_constraints": {
+    "autoplay_allowed": true,
+    "avoid_high_arousal": true
+  },
+  "idempotency_key": "ctx-20260423-0001-switch"
+}

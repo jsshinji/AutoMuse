@@ -1,0 +1,27 @@
+# Pinned to the pre-move directory name (tool/) so existing volumes
+# tool_pgdata / tool_chroma_data keep being used after the move to tool/lyric_vdb_builder/.
+name: tool
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: MainDB_postgres16
+    command: ["postgres", "-p", "5431", "-c", "listen_addresses=*"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: music_reco
+      POSTGRES_USER: music_app
+      POSTGRES_PASSWORD: music_app_pw
+      TZ: Asia/Tokyo
+    ports:
+      - "5431:5431"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5431 -U music_app -d music_reco"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:

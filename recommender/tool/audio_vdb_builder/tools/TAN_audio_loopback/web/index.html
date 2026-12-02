@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>环回录音</title>
+<style>
+  :root{
+    --bg:#101317; --panel:#171b21; --panel2:#1d222a; --line:#272d37;
+    --fg:#e6e9ee; --dim:#8b95a5; --accent:#4f9cf9; --rec:#f2564c;
+    --ok:#46c98b; --warn:#e0a33e;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg); font:14px/1.6 system-ui,"Segoe UI",
+    "Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:900px; margin:0 auto; padding:24px 16px 60px}
+  h1{font-size:18px; margin:0; font-weight:600; letter-spacing:.3px}
+  .sub{color:var(--dim); font-size:12px; margin-top:4px; word-break:break-all}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px;
+        padding:16px; margin-top:16px}
+  .row{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .between{justify-content:space-between}
+  button{
+    font:inherit; color:var(--fg); background:var(--panel2); border:1px solid var(--line);
+    border-radius:8px; padding:8px 14px; cursor:pointer;
+  }
+  button:hover:not(:disabled){border-color:#3a4351}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#04121f; font-weight:600}
+  button.danger{background:var(--rec); border-color:var(--rec); color:#210604; font-weight:600}
+  button.ghost{background:transparent}
+  button.mini{padding:4px 9px; font-size:12px; border-radius:6px}
+
+  .timer{font:600 40px/1 ui-monospace,Consolas,monospace; font-variant-numeric:tabular-nums}
+  .badge{font-size:12px; padding:3px 9px; border-radius:999px; background:var(--panel2);
+         border:1px solid var(--line); color:var(--dim)}
+  .badge.on{color:var(--rec); border-color:#54262a}
+  .badge.pause{color:var(--warn); border-color:#4a3a1c}
+  .badge.ok{color:var(--ok); border-color:#254a37}
+  .badge.bad{color:var(--rec); border-color:#54262a}
+
+  .meter{height:12px; border-radius:6px; background:#0b0e12; border:1px solid var(--line);
+         overflow:hidden; flex:1; min-width:180px; position:relative}
+  .meter i{display:block; height:100%; width:0%;
+           background:linear-gradient(90deg,#3f9c6a,#c6c15a 72%,var(--rec) 92%);
+           transition:width .08s linear}
+  .db{font:12px ui-monospace,Consolas,monospace; color:var(--dim); min-width:72px; text-align:right}
+
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px}
+  label.f{display:block; font-size:12px; color:var(--dim); margin-bottom:5px}
+  input,select{
+    width:100%; font:inherit; color:var(--fg); background:#0e1116; border:1px solid var(--line);
+    border-radius:7px; padding:7px 9px;
+  }
+  input:focus,select:focus{outline:none; border-color:var(--accent)}
+  input:disabled,select:disabled{opacity:.45}
+  .hint{font-size:11px; color:#6c7686; margin-top:4px}
+  .check{display:flex; align-items:center; gap:8px; margin-top:22px}
+  .check input{width:16px; height:16px; accent-color:var(--accent)}
+
+  table{width:100%; border-collapse:collapse}
+  td,th{padding:8px 6px; border-bottom:1px solid var(--line); text-align:left; font-size:13px}
+  th{color:var(--dim); font-weight:500; font-size:12px}
+  td.num{font:12px ui-monospace,Consolas,monospace; color:var(--dim); white-space:nowrap}
+  td.act{text-align:right; white-space:nowrap}
+  .name{word-break:break-all}
+  .live{color:var(--rec); font-size:11px; margin-left:6px}
+  a{color:var(--accent); text-decoration:none}
+
+  #log{background:#0b0e12; border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+       height:170px; overflow-y:auto; font:12px/1.7 ui-monospace,Consolas,monospace;
+       white-space:pre-wrap; word-break:break-all}
+  #log div{color:#b9c2cf}
+  #log .t{color:#5c6675; margin-right:8px}
+  .empty{color:var(--dim); font-size:13px; padding:12px 2px}
+  #err{border-color:#5a2b28; background:#231416; color:#ffb4ac; padding:12px 16px}
+  audio{width:100%; margin-top:10px; display:none}
+  audio.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="row between">
+    <div>
+      <h1>环回录音</h1>
+      <div class="sub" id="dev">—</div>
+    </div>
+    <button class="ghost mini" id="reveal">打开输出目录</button>
+  </div>
+
+  <div class="card" id="err" hidden></div>
+
+  <!-- 走带 -->
+  <div class="card">
+    <div class="row between">
+      <div class="row" style="gap:16px">
+        <span class="timer" id="timer">00:00</span>
+        <span class="badge" id="stateBadge">待机</span>
+        <span class="badge" id="segBadge" hidden>—</span>
+      </div>
+      <div class="row">
+        <button class="ghost" id="pause" disabled>暂停</button>
+        <button class="primary" id="rec">开始录音</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <div class="meter"><i id="bar"></i></div>
+      <span class="db" id="db">-99.0 dB</span>
+    </div>
+    <div class="sub" id="outdir" style="margin-top:10px">—</div>
+  </div>
+
+  <!-- 设置 -->
+  <div class="card">
+    <div class="row between" style="margin-bottom:14px">
+      <strong style="font-size:14px">设置</strong>
+      <span class="sub" id="lockNote"></span>
+    </div>
+    <div class="grid">
+      <div>
+        <label class="f">输出格式</label>
+        <select id="format"><option value="mp3">mp3</option><option value="wav">wav</option>
+          <option value="both">两个都留</option></select>
+      </div>
+      <div>
+        <label class="f">mp3 码率</label>
+        <select id="bitrate"><option>128k</option><option>192k</option><option>256k</option>
+          <option>320k</option></select>
+      </div>
+      <div>
+        <label class="f">录音设备</label>
+        <select id="device"></select>
+        <div class="hint">留空 = 跟随当前默认输出</div>
+      </div>
+      <div>
+        <label class="f">文件名前缀</label>
+        <input id="prefix" maxlength="32">
+      </div>
+      <div class="check">
+        <input type="checkbox" id="normalize"><label for="normalize">响度归一（-16 LUFS）</label>
+      </div>
+      <div>
+        <label class="f">自动停止（秒，0=不限）</label>
+        <input id="duration" type="number" min="0" step="10">
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <span class="badge" id="ffBadge">ffmpeg 检测中…</span>
+      <span class="sub" id="ffDetail" style="flex:1"></span>
+      <button class="ghost mini" id="recheck">重新检测</button>
+    </div>
+
+    <div class="row" style="margin:18px 0 12px">
+      <input type="checkbox" id="split" style="width:16px;height:16px;accent-color:var(--accent)">
+      <label for="split"><strong>静音自动分段</strong></label>
+      <span class="sub">静音够久就切下一个文件</span>
+    </div>
+    <div class="grid" id="splitGrid">
+      <div>
+        <label class="f">静音阈值 dBFS</label>
+        <input id="silence_db" type="number" step="1" min="-90" max="0">
+        <div class="hint">低于此电平算静音，底噪大就调高</div>
+      </div>
+      <div>
+        <label class="f">静音多久切段（秒）</label>
+        <input id="silence_len" type="number" step="0.5" min="0.2" max="300">
+      </div>
+      <div>
+        <label class="f">最短段长（秒）</label>
+        <input id="min_segment" type="number" step="1" min="0" max="3600">
+        <div class="hint">短于此长度丢弃，0 = 全留</div>
+      </div>
+      <div>
+        <label class="f">段尾留白（秒）</label>
+        <input id="keep_silence" type="number" step="0.1" min="0" max="30">
+      </div>
+    </div>
+  </div>
+
+  <!-- 文件 -->
+  <div class="card">
+    <div class="row between" style="margin-bottom:6px">
+      <strong style="font-size:14px">录音文件</strong>
+      <button class="ghost mini" id="refresh">刷新</button>
+    </div>
+    <audio id="player" controls preload="none"></audio>
+    <table><thead><tr><th>文件</th><th>时长</th><th>大小</th><th></th></tr></thead>
+      <tbody id="files"></tbody></table>
+    <div class="empty" id="noFiles" hidden>还没有录音</div>
+  </div>
+
+  <!-- 日志 -->
+  <div class="card">
+    <strong style="font-size:14px; display:block; margin-bottom:10px">日志</strong>
+    <div id="log"></div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const NUMS = ["silence_db","silence_len","min_segment","keep_silence","duration"];
+const TEXTS = ["prefix"];
+const PICKS = ["format","bitrate","device"];
+const FLAGS = ["normalize","split"];
+const ALL = [...NUMS, ...TEXTS, ...PICKS, ...FLAGS];
+
+let logSeq = 0, lastSaved = -1, lastState = "", devicesLoaded = false, errTimer = 0;
+
+function showErr(msg){
+  const box = $("err");
+  box.textContent = msg;
+  box.hidden = false;
+  clearTimeout(errTimer);
+  errTimer = setTimeout(() => { box.hidden = true; }, 10000);
+}
+
+const mmss = s => {
+  s = Math.max(0, Math.floor(s || 0));
+  return String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
+};
+const kb = n => n >= 1048576 ? (n/1048576).toFixed(1)+" MB" : Math.round(n/1024)+" KB";
+
+async function api(path, body){
+  const opt = body === undefined ? {} :
+    {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+  const res = await fetch(path, opt);
+  return res.json();
+}
+
+// ---------- 设置 ----------
+function readSettings(){
+  const out = {};
+  NUMS.forEach(k => { const v = parseFloat($(k).value); if(!isNaN(v)) out[k] = v; });
+  TEXTS.forEach(k => out[k] = $(k).value);
+  PICKS.forEach(k => out[k] = $(k).value);
+  FLAGS.forEach(k => out[k] = $(k).checked);
+  return out;
+}
+async function pushSettings(){
+  const res = await api("/api/settings", readSettings());
+  if(res && res.settings) applySettings(res.settings, true);
+  loadFfmpeg(false);        // 结论跟 format / normalize 有关，改完要重算
+}
+function applySettings(s, force){
+  for(const k of ALL){
+    const el = $(k);
+    if(!el || (!force && el === document.activeElement)) continue;
+    if(FLAGS.includes(k)) el.checked = !!s[k];
+    else if(el.value !== String(s[k] ?? "")) el.value = s[k] ?? "";
+  }
+  $("splitGrid").style.opacity = s.split ? "1" : ".45";
+}
+ALL.forEach(k => {
+  const el = $(k);
+  el.addEventListener("change", pushSettings);
+  if(el.type === "number" || el.type === "text") el.addEventListener("blur", pushSettings);
+});
+
+// ---------- ffmpeg 自检 ----------
+async function loadFfmpeg(refresh){
+  const badge = $("ffBadge"), detail = $("ffDetail");
+  if(refresh){ badge.className = "badge"; badge.textContent = "检测中…"; detail.textContent = ""; }
+  let f;
+  try { f = await api("/api/ffmpeg" + (refresh ? "?refresh=1" : "")); }
+  catch { badge.textContent = "ffmpeg 检测失败"; return; }
+
+  badge.className = "badge " + (f.level === "ok" ? "ok" : "bad");
+  badge.textContent = f.found ? (f.mp3 ? "ffmpeg ✓ 带 mp3 编码器" : "ffmpeg ✓ 但无 libmp3lame")
+                              : "ffmpeg ✗ 没找到";
+  const bits = [f.summary];
+  if(f.found && f.version) bits.push(f.version.split(" Copyright")[0]);   // 版权尾巴太长
+  if(f.found && !f.ffprobe) bits.push("ffprobe 缺失，列表里读不出时长");
+  if(!f.found) bits.push("装法：winget install Gyan.FFmpeg，装完重开本程序");
+  if(f.detail) bits.push(f.detail);
+  detail.textContent = bits.join(" · ");
+}
+$("recheck").onclick = () => loadFfmpeg(true);
+
+async function loadDevices(current){
+  const {devices} = await api("/api/devices");
+  const sel = $("device");
+  sel.innerHTML = "";
+  sel.append(new Option("跟随当前默认输出", ""));
+  for(const d of devices){
+    const tag = d.is_default ? "  ← 当前默认" : "";
+    sel.append(new Option(`[${d.index}] ${d.name}${tag}`, String(d.index)));
+  }
+  sel.value = current || "";
+  devicesLoaded = true;
+}
+
+// ---------- 状态轮询 ----------
+async function poll(){
+  let s;
+  try { s = await api("/api/state?since=" + logSeq); }
+  catch { return; }
+
+  const rec = s.state !== "idle", paused = s.state === "paused";
+  $("timer").textContent = mmss(s.elapsed);
+  $("stateBadge").textContent = rec ? (paused ? "已暂停" : "录音中") : "待机";
+  $("stateBadge").className = "badge" + (paused ? " pause" : rec ? " on" : "");
+  $("rec").textContent = rec ? "停止" : "开始录音";
+  $("rec").className = rec ? "danger" : "primary";
+  $("pause").textContent = paused ? "继续" : "暂停";
+  $("pause").disabled = !rec;
+
+  const seg = $("segBadge");
+  if(s.settings.split && rec){
+    seg.hidden = false;
+    seg.textContent = s.seg_open ? `第 ${s.seg_index} 段 · ${mmss(s.seg_len)}` : "等待声音…";
+  } else seg.hidden = true;
+
+  const pct = Math.max(0, Math.min(100, (s.peak_db + 60) / 60 * 100));
+  $("bar").style.width = pct + "%";
+  $("db").textContent = s.peak_db.toFixed(1) + " dB";
+
+  $("dev").textContent = s.device
+    ? `${s.device} · ${s.rate} Hz / ${s.channels} ch`
+    : "未开始 · 开录时自动选当前默认输出设备";
+  $("outdir").textContent = "输出目录：" + s.outdir;
+
+  applySettings(s.settings, false);
+  const locked = s.locked || [];
+  for(const k of ALL) $(k).disabled = locked.includes(k);
+  $("lockNote").textContent = locked.length ? "录音中，设备 / 分段开关 / 前缀不能改" : "";
+
+  if(s.logs && s.logs.length){
+    const box = $("log"), atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+    for(const item of s.logs){
+      const line = document.createElement("div");
+      const t = document.createElement("span");
+      t.className = "t"; t.textContent = item.time;
+      line.append(t, document.createTextNode(item.text));
+      box.append(line);
+    }
+    while(box.childElementCount > 300) box.firstElementChild.remove();
+    if(atBottom) box.scrollTop = box.scrollHeight;
+    logSeq = s.log_seq;
+  }
+
+  if(!devicesLoaded) loadDevices(s.settings.device);
+  // 存盘数或录音状态一变就刷新文件列表，其余时候靠定时刷新
+  if(s.saved !== lastSaved || s.state !== lastState){
+    lastSaved = s.saved; lastState = s.state;
+    loadFiles();
+  }
+}
+
+// ---------- 文件 ----------
+async function loadFiles(){
+  let data;
+  try { data = await api("/api/files"); } catch { return; }
+  const tb = $("files");
+  tb.textContent = "";
+  $("noFiles").hidden = data.files.length > 0;
+  for(const f of data.files){
+    const tr = document.createElement("tr");
+
+    const name = document.createElement("td");
+    name.className = "name";
+    name.textContent = f.name;
+    if(f.active){
+      const tag = document.createElement("span");
+      tag.className = "live"; tag.textContent = "● 正在录";
+      name.append(tag);
+    }
+
+    const dur = document.createElement("td");
+    dur.className = "num";
+    dur.textContent = f.duration == null ? "—" : mmss(f.duration);
+
+    const size = document.createElement("td");
+    size.className = "num";
+    size.textContent = kb(f.size);
+
+    const act = document.createElement("td");
+    act.className = "act";
+    const play = document.createElement("button");
+    play.className = "mini"; play.textContent = "▶ 播放";
+    play.disabled = !!f.active;
+    play.onclick = () => {
+      const p = $("player");
+      p.classList.add("show");
+      p.src = "/files/" + encodeURIComponent(f.name);
+      p.play().catch(()=>{});
+    };
+    const dl = document.createElement("a");
+    dl.href = "/files/" + encodeURIComponent(f.name);
+    dl.download = f.name;
+    dl.style.marginLeft = "8px";
+    dl.textContent = "下载";
+    const del = document.createElement("button");
+    del.className = "mini ghost"; del.textContent = "删除";
+    del.style.marginLeft = "8px";
+    del.disabled = !!f.active;
+    del.onclick = async () => {
+      if(!confirm(`删除 ${f.name}？不可恢复。`)) return;
+      const r = await api("/api/delete", {name: f.name});
+      if(!r.ok) showErr(r.error || "删除失败");
+      loadFiles();
+    };
+    act.append(play, dl, del);
+
+    tr.append(name, dur, size, act);
+    tb.append(tr);
+  }
+}
+
+// ---------- 控制 ----------
+$("rec").onclick = async () => {
+  $("rec").disabled = true;
+  try{
+    const idle = $("rec").textContent === "开始录音";
+    if(idle) await pushSettings();          // 先把界面上的设置交上去再开录
+    const r = await api(idle ? "/api/start" : "/api/stop", {});
+    if(!r.ok && r.error) showErr(r.error);
+    else $("err").hidden = true;
+  } finally { $("rec").disabled = false; }
+};
+$("pause").onclick = () => api("/api/pause", {});
+$("refresh").onclick = loadFiles;
+$("reveal").onclick = () => api("/api/reveal", {});
+
+poll(); loadFiles(); loadFfmpeg(false);
+setInterval(poll, 250);
+setInterval(loadFiles, 5000);
+</script>
+</body>
+</html>

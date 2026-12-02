@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Test DB</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20260606-2" />
+  </head>
+  <body>
+    <main class="container">
+      <div class="page-head">
+        <h1>DB Console</h1>
+        <a class="nav-link" href="/">Back to Dashboard</a>
+        <a class="nav-link" href="/vector-db">Open Vector DB Page</a>
+      </div>
+
+      <section class="panel">
+        <h2>Main DB</h2>
+        <p id="db-status">Ready.</p>
+        <div class="actions">
+          <button id="btn-db-write">Write Playlists Into Main DB</button>
+          <button id="btn-db-write-saved-tracks">Write Saved Tracks Into Main DB</button>
+          <button id="btn-db-write-lyrics">Write Lyrics Into Main DB</button>
+          <button id="btn-db-build-lyrics-chunks">Build Lyrics Chunks</button>
+          <button id="btn-db-preview">Preview Current Main DB</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>DB Output</h2>
+        <textarea id="db-output" rows="14" spellcheck="false"></textarea>
+      </section>
+
+      <section class="panel">
+        <h2>DB Preview</h2>
+        <pre id="db-preview" class="json-preview">Click Preview Current Main DB to load data.</pre>
+      </section>
+
+      <section class="panel">
+        <h2>Lyrics Chunks Preview</h2>
+        <div class="actions">
+          <button id="btn-db-lyrics-chunks-check">lyrics chunks check</button>
+        </div>
+        <pre id="lyrics-chunks-preview" class="json-preview">
+Click lyrics chunks check to load the top 25 lyrics_chunks rows.
+        </pre>
+      </section>
+    </main>
+    <script src="/static/db.js?v=20260606-2"></script>
+  </body>
+  </html>

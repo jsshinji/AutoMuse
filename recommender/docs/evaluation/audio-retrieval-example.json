@@ -1,0 +1,20 @@
+{
+  "dataset_label": "synthetic-tool-check-only",
+  "samples": [
+    {
+      "context_id": "synthetic-refresh-1",
+      "target_effect": "refresh_up",
+      "lyrics_hits": [
+        {"track_id": "spotify:track:a", "similarity": 0.9},
+        {"track_id": "spotify:track:b", "similarity": 0.6},
+        {"track_id": "spotify:track:c", "similarity": 0.4}
+      ],
+      "audio_hits": [
+        {"track_id": "spotify:track:a", "similarity": 0.1},
+        {"track_id": "spotify:track:b", "similarity": 0.8},
+        {"track_id": "spotify:track:d", "similarity": 0.95}
+      ],
+      "historical_gains": {"spotify:track:b": [0.2, 0.4]}
+    }
+  ]
+}

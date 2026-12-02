@@ -1,0 +1,50 @@
+{
+  "driver_id": "driver_001",
+  "age_band": "30-39",
+  "music_preferences": {
+    "preferred_genres": [
+      "jazz",
+      "lofi"
+    ],
+    "disliked_genres": [
+      "hard_metal"
+    ],
+    "familiar_artists": []
+  },
+  "driving_preferences": {
+    "prefers_calm_voice": true,
+    "music_during_highway": true
+  },
+  "fallback_current_state": {
+    "emotion_label_normal": "calm",
+    "emotion_label_stress": "anxious",
+    "emotion_score_normal": 0.2,
+    "emotion_score_stress": 0.7,
+    "fatigue_score": 0.0,
+    "heart_rate_bpm": 70
+  },
+  "driving_context": {
+    "road_type": "local",
+    "speed_kmh": 0,
+    "traffic_density": "low",
+    "continuous_drive_min": 0
+  },
+  "environment": {
+    "weather": "clear",
+    "cabin_mode": "normal"
+  },
+  "fusion_to_stress": {},
+  "decision_policy": {
+    "execution_mode": "recommend_only",
+    "autoplay_allowed": false,
+    "avoid_high_arousal": true
+  },
+  "trigger_policy": {
+    "enter_fusion_level": null,
+    "exit_fusion_level": null,
+    "consecutive_samples": 2,
+    "cooldown_sec": 60,
+    "emit_on_startup_high": false,
+    "emit_on_escalation": true
+  }
+}

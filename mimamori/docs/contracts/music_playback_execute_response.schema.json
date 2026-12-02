@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_playback_execute_response.schema.json",
+  "title": "MusicPlaybackExecuteResponse",
+  "type": "object",
+  "required": [
+    "context_id",
+    "result",
+    "provider_status",
+    "latency_ms"
+  ],
+  "properties": {
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "failed",
+        "skipped_by_policy"
+      ]
+    },
+    "provider_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "rate_limited",
+        "timeout",
+        "unauthorized",
+        "invalid_device",
+        "error"
+      ]
+    },
+    "action_executed": {
+      "type": "string",
+      "enum": [
+        "play",
+        "pause",
+        "switch",
+        "none"
+      ],
+      "default": "none"
+    },
+    "track_id": {
+      "type": "string"
+    },
+    "latency_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "message": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

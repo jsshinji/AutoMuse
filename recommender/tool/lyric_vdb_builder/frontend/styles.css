@@ -1,0 +1,190 @@
+:root {
+  --bg: #f7f8fb;
+  --panel: #ffffff;
+  --text: #1f2937;
+  --subtle: #6b7280;
+  --primary: #0d9488;
+  --primary-hover: #0f766e;
+  --border: #d1d5db;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(160deg, #eefbf8 0%, #f7f8fb 45%, #eef3ff 100%);
+  color: var(--text);
+  font-family: "Segoe UI", "PingFang SC", sans-serif;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+h1 {
+  margin: 0;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+h2 {
+  margin: 0 0 8px;
+}
+
+p {
+  color: var(--subtle);
+}
+
+.field-label {
+  display: block;
+  margin: 8px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--subtle);
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--subtle);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field-inline input {
+  width: 92px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 8px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.slider-field {
+  width: 100%;
+  max-width: 420px;
+}
+
+.slider-field input[type="range"] {
+  flex: 1;
+  min-width: 180px;
+  width: auto;
+  padding: 0;
+  border: 0;
+}
+
+.slider-field output {
+  min-width: 28px;
+  color: var(--text);
+  text-align: right;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #fff;
+  background: var(--primary);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+button:hover {
+  background: var(--primary-hover);
+}
+
+textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.nav-link {
+  color: #0f766e;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.nav-link:hover {
+  text-decoration: underline;
+}
+
+.playlist-list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+#playlist-items-list {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.playlist-list li {
+  margin: 6px 0;
+  line-height: 1.4;
+}
+
+.playlist-list a {
+  color: #0369a1;
+  text-decoration: none;
+}
+
+.playlist-list a:hover {
+  text-decoration: underline;
+}
+
+.playlist-empty {
+  color: var(--subtle);
+}
+
+.json-preview {
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: #f8fafc;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

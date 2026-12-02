@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_observation_ingest_request.schema.json",
+  "title": "MusicObservationIngestRequest",
+  "type": "object",
+  "required": [
+    "context_id",
+    "observe_at_sec",
+    "user_action"
+  ],
+  "properties": {
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observe_at_sec": {
+      "type": "integer",
+      "enum": [
+        30,
+        120
+      ]
+    },
+    "current_state_delta": {
+      "type": ["object", "null"],
+      "description": "Physiological deltas observed by the caller. Omit or send null when no real sensor reading is available (e.g. an AUTO_OBSERVATION_ENABLED auto-submitted observation) rather than reporting fabricated zeros.",
+      "required": [
+        "heart_rate_bpm_delta",
+        "stress_score_delta",
+        "emotion_score_delta"
+      ],
+      "properties": {
+        "heart_rate_bpm_delta": {
+          "type": "number",
+          "minimum": -120,
+          "maximum": 120
+        },
+        "stress_score_delta": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "emotion_score_delta": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "user_action": {
+      "type": "string",
+      "enum": [
+        "accept",
+        "skip",
+        "manual_change"
+      ]
+    },
+    "playback_snapshot": {
+      "type": "object",
+      "properties": {
+        "is_playing": {
+          "type": "boolean"
+        },
+        "track_id": {
+          "type": "string"
+        },
+        "position_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "ingested_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "auto"
+      ],
+      "description": "Whether this observation was submitted by a human clicking the player_test.html form (manual) or auto-detected from playback state after AUTO_OBSERVATION_ENABLED is on (auto). Omitted by older callers."
+    }
+  },
+  "additionalProperties": false
+}

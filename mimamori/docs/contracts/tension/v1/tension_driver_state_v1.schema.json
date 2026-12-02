@@ -1,0 +1,739 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-tension.local/schemas/tension_driver_state_v1.schema.json",
+  "title": "TAN_tension Driver State v1",
+  "description": "Latest AU/RRI/Fusion driver-state snapshot exposed by TAN_tension.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "session_id",
+    "sequence",
+    "mode",
+    "is_live",
+    "running",
+    "measurement_status",
+    "freshness",
+    "measurement",
+    "quality"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "source": {
+      "const": "TAN_tension"
+    },
+    "session_id": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "realtime",
+        "analysis"
+      ]
+    },
+    "is_live": {
+      "type": "boolean"
+    },
+    "running": {
+      "type": "boolean"
+    },
+    "measurement_status": {
+      "type": "string",
+      "enum": [
+        "not_started",
+        "waiting",
+        "valid",
+        "degraded",
+        "stale",
+        "stopped"
+      ]
+    },
+    "freshness": {
+      "$ref": "#/$defs/freshness"
+    },
+    "measurement": {
+      "$ref": "#/$defs/measurement"
+    },
+    "quality": {
+      "$ref": "#/$defs/quality"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "quality": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "valid": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "valid"
+                ]
+              }
+            },
+            "required": [
+              "au"
+            ]
+          }
+        },
+        "required": [
+          "quality"
+        ]
+      },
+      "then": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "level": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          },
+          "quality": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "success": {
+                    "const": 1
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0.8,
+                    "maximum": 1
+                  },
+                  "age_sec": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "quality": {
+            "properties": {
+              "rri": {
+                "properties": {
+                  "valid": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "valid"
+                ]
+              }
+            },
+            "required": [
+              "rri"
+            ]
+          }
+        },
+        "required": [
+          "quality"
+        ]
+      },
+      "then": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "rri": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  },
+                  "level": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "rri": {
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "number"
+                  },
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "source_timestamp_raw": {
+                    "type": "string"
+                  },
+                  "received_at_utc": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "Z$"
+                  }
+                }
+              }
+            }
+          },
+          "quality": {
+            "properties": {
+              "rri": {
+                "properties": {
+                  "age_sec": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "quality": {
+            "properties": {
+              "fusion": {
+                "properties": {
+                  "valid": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "valid"
+                ]
+              }
+            },
+            "required": [
+              "fusion"
+            ]
+          }
+        },
+        "required": [
+          "quality"
+        ]
+      },
+      "then": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "fusion": {
+                "properties": {
+                  "level": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "fusion": {
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          },
+          "quality": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "valid": {
+                    "const": true
+                  }
+                }
+              },
+              "rri": {
+                "properties": {
+                  "valid": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "analysis"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "is_live": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "is_live": {
+            "const": true
+          }
+        },
+        "required": [
+          "is_live"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mode": {
+            "const": "realtime"
+          },
+          "running": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "measurement_status": {
+            "const": "not_started"
+          }
+        },
+        "required": [
+          "measurement_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "session_id": {
+            "type": "null"
+          },
+          "sequence": {
+            "const": 0
+          },
+          "is_live": {
+            "const": false
+          },
+          "running": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "measurement_status": {
+            "const": "valid"
+          }
+        },
+        "required": [
+          "measurement_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "running": {
+            "const": true
+          },
+          "measurement": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              },
+              "rri": {
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              },
+              "fusion": {
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          },
+          "quality": {
+            "properties": {
+              "au": {
+                "properties": {
+                  "valid": {
+                    "const": true
+                  }
+                }
+              },
+              "rri": {
+                "properties": {
+                  "valid": {
+                    "const": true
+                  }
+                }
+              },
+              "fusion": {
+                "properties": {
+                  "valid": {
+                    "const": true
+                  }
+                }
+              },
+              "reasons": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "measurement_status": {
+            "const": "stopped"
+          }
+        },
+        "required": [
+          "measurement_status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "is_live": {
+            "const": false
+          },
+          "running": {
+            "const": false
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "utcTimestampOrNull": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "nonNegativeNumberOrNull": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "levelOrNull": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "freshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "updated_at_utc",
+        "server_time_utc",
+        "age_sec",
+        "stale_after_sec"
+      ],
+      "properties": {
+        "updated_at_utc": {
+          "$ref": "#/$defs/utcTimestampOrNull"
+        },
+        "server_time_utc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "age_sec": {
+          "$ref": "#/$defs/nonNegativeNumberOrNull"
+        },
+        "stale_after_sec": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "au",
+        "rri",
+        "fusion"
+      ],
+      "properties": {
+        "au": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "level"
+          ],
+          "properties": {
+            "level": {
+              "$ref": "#/$defs/levelOrNull"
+            }
+          }
+        },
+        "rri": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field",
+            "value",
+            "level",
+            "source_timestamp_raw",
+            "received_at_utc"
+          ],
+          "properties": {
+            "field": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "value": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "level": {
+              "$ref": "#/$defs/levelOrNull"
+            },
+            "source_timestamp_raw": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "received_at_utc": {
+              "$ref": "#/$defs/utcTimestampOrNull"
+            }
+          }
+        },
+        "fusion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "level"
+          ],
+          "properties": {
+            "level": {
+              "$ref": "#/$defs/levelOrNull"
+            }
+          }
+        }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "au",
+        "rri",
+        "fusion",
+        "reasons"
+      ],
+      "properties": {
+        "au": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "valid",
+            "success",
+            "confidence",
+            "age_sec"
+          ],
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "success": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confidence": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "age_sec": {
+              "$ref": "#/$defs/nonNegativeNumberOrNull"
+            }
+          }
+        },
+        "rri": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "valid",
+            "source_status",
+            "age_sec"
+          ],
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "source_status": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "age_sec": {
+              "$ref": "#/$defs/nonNegativeNumberOrNull"
+            }
+          }
+        },
+        "fusion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "valid"
+          ],
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            }
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "waiting_for_au",
+              "waiting_for_rri",
+              "au_face_not_detected",
+              "au_confidence_low",
+              "au_stale",
+              "rri_no_data",
+              "rri_setup",
+              "rri_stale",
+              "fusion_unavailable",
+              "stopped",
+              "internal_source_error"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
+

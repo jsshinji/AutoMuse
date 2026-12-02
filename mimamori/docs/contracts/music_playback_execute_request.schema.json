@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tan-mimamori.local/schemas/music_playback_execute_request.schema.json",
+  "title": "MusicPlaybackExecuteRequest",
+  "type": "object",
+  "required": [
+    "context_id",
+    "device_id",
+    "action"
+  ],
+  "properties": {
+    "context_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "driver_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "device_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "play",
+        "pause",
+        "switch"
+      ]
+    },
+    "track_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "autoplay": {
+      "type": "boolean",
+      "default": true
+    },
+    "policy_constraints": {
+      "type": "object",
+      "properties": {
+        "autoplay_allowed": {
+          "type": "boolean"
+        },
+        "avoid_high_arousal": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "pause"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "track_id"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "play",
+              "switch"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "track_id"
+        ]
+      }
+    }
+  ],
+  "additionalProperties": false
+}

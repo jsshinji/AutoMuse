@@ -1,0 +1,101 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+*.pyd
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.env/
+
+# uv / pip temporary files and caches
+.tmp/
+.uv-cache/
+pip-wheel-metadata/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Keep uv.lock tracked for reproducible installs.
+
+# Installer logs
+*.log
+
+# Unit test / coverage reports
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.tox/
+.nox/
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+
+# Type checkers / linters
+.mypy_cache/
+.pyre/
+.pytype/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# IDE / editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Agent scratch output
+.codex_tmp/
+
+# Optional local Python version pin. Uncomment if this should stay machine-local.
+# .python-version
+.chroma/
+
+# Local TAN_tension bridge subject/context configuration
+/backend/config/tension_driver_context.json
+
+# Phase 0 fusion coverage recordings. These are subject-derived biometric
+# traces; keep them out of git and store them under the study's data policy.
+/backend/phase0_reports/

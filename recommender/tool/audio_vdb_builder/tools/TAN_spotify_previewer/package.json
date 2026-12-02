@@ -1,0 +1,14 @@
+{
+  "name": "tan-spotify-previewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "按顺序试听 Spotify 歌单中每首歌的三个片段，并记录播放日志",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

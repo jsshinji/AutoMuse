@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAN Spotify Previewer</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>🎧</text></svg>">
+</head>
+<body>
+<main>
+  <header>
+    <h1>TAN Spotify Previewer</h1>
+    <p class="sub">每首歌取三个等分点，各试听 ±5 秒</p>
+  </header>
+
+  <section class="card" id="setup">
+    <div class="row">
+      <span class="label">账号</span>
+      <span id="authStatus" class="value">检查中…</span>
+      <a class="btn" id="loginBtn" href="/v1/spotify/login" hidden>登录 Spotify</a>
+    </div>
+    <div class="row">
+      <span class="label">曲目</span>
+      <span id="tracksStatus" class="value">—</span>
+      <button class="btn" id="refreshBtn" disabled>抓取曲目</button>
+    </div>
+    <div class="row">
+      <span class="label">播放器</span>
+      <span id="deviceStatus" class="value">未连接</span>
+    </div>
+    <pre id="setupLog" class="mini-log" hidden></pre>
+  </section>
+
+  <section class="card" id="now">
+    <div class="now-head">
+      <div class="counter"><span id="queuePos">0</span> <span class="dim">/ <span id="queueTotal">0</span></span></div>
+      <div class="segments" id="segDots"></div>
+    </div>
+    <div class="track-name" id="trackName">尚未开始</div>
+    <div class="track-meta" id="trackMeta">点击「开始播放」</div>
+    <div class="bar"><div class="bar-fill" id="segBar"></div></div>
+    <div class="times"><span id="segTime">—</span><span id="trackTime">—</span></div>
+  </section>
+
+  <section class="controls">
+    <button class="btn primary" id="startBtn" disabled>开始播放</button>
+    <button class="btn" id="pauseBtn" disabled>暂停</button>
+    <button class="btn" id="skipBtn" disabled>跳过本首</button>
+    <button class="btn" id="stopBtn" disabled>停止</button>
+    <label class="resume" title="只播还在歌单里、且从未完整播完的曲目；已采集的和已从歌单移除的都跳过"><input type="checkbox" id="pendingOnlyChk" checked> 只采集未采集的</label>
+    <label class="resume"><input type="checkbox" id="resumeChk" checked> <span id="resumeLabel">从断点继续</span></label>
+  </section>
+
+  <section class="card">
+    <div class="row"><span class="label">日志</span><span class="value dim" id="logFile">—</span></div>
+    <pre id="logTail" class="mini-log"></pre>
+  </section>
+</main>
+
+<script src="https://sdk.scdn.co/spotify-player.js"></script>
+<script src="/player.js"></script>
+</body>
+</html>

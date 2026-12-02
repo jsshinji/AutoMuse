@@ -1,0 +1,345 @@
+{
+  "ui": {
+    "title": "設定エディタ（backend/.env）",
+    "intro": "保存した内容は、対象プロセスを再起動すると反映されます。.env を直接編集しても構いません。",
+    "language": "言語",
+    "file_label": "設定ファイル",
+    "last_modified": "最終更新",
+    "file_missing": "ファイルがありません。下のフォームは .env.example の内容を表示しています。「保存」すると、.env.example にフォームの変更を反映した完全な .env が作成されます。",
+    "create_from_example": ".env.example から作成",
+    "reload": "再読み込み（変更を破棄）",
+    "validate": "検証して差分を表示",
+    "save": "保存",
+    "confirm_high_risk": "高リスクの変更内容を理解したうえで保存します",
+    "preset": "運用モードのプリセット",
+    "apply_preset": "プリセットを適用",
+    "preset_hint": "プリセットは下の 4 つのスイッチだけを変更します。結果の送信は独立したスイッチです。",
+    "detected_mode": "現在の判定：{mode}",
+    "mode_custom": "カスタム（想定どおりに動作しない組み合わせ）",
+    "executing_preset": "このモードでは実際に再生が制御されます。",
+    "advanced": "詳細パラメータ（{count}）",
+    "key": "キー",
+    "default": "既定値：{value}",
+    "range": "範囲：{range}",
+    "requires": "前提：{keys}",
+    "pending_signoff": "業務確認待ちの値",
+    "risk_high": "高リスク",
+    "risk_caution": "注意",
+    "locked": "ロック中：{reason}",
+    "secret_set": "設定済み。空欄のままなら変更しません。",
+    "secret_unset": "未設定",
+    "clear_secret": "この値を消去する",
+    "findings_title": "ファイルの検査結果",
+    "env_override": "プロセス環境変数で上書きされているキー（.env の値は反映されません）：{keys}",
+    "env_override_note": "この画面自身のプロセス環境で判定しています。backend を別の環境で起動している場合は、その環境も確認してください。",
+    "unknown_key": "不明なキー：{key}（もしかして {suggestion}？）",
+    "unknown_key_plain": "不明なキー：{key}",
+    "retired_key": "廃止されたキー：{key}（現在は読み込まれないため、ファイルから削除して構いません）。{reason}",
+    "duplicate_key": "重複しているキー（最後の行が有効）：{keys}",
+    "expanded": "値に ${{...}} を含むキー（backend では展開後の値が使われ、この画面の表示とは異なります）：{keys}",
+    "parse_error": "解析できない行（無視されます）：{lines}",
+    "no_findings": "問題は見つかりませんでした。",
+    "no_changes": "変更はありません。",
+    "changes": "変更 {count} 件：{keys}",
+    "validation_ok": "検証 OK：このまま保存できます。",
+    "errors_title": "エラー（保存できません）",
+    "warnings_title": "警告",
+    "high_risk_title": "高リスクの変更（保存前に確認が必要）：{keys}",
+    "confirm_required": "高リスクの変更があります。確認のチェックを入れてから保存してください。",
+    "concurrent": "読み込み後にファイルが外部で変更されました。再読み込みしてからやり直してください。",
+    "saved": "保存しました。",
+    "backup": "バックアップ：{path}",
+    "restart_required": "反映には再起動が必要です：{targets}",
+    "diff_title": "差分",
+    "diff_empty": "差分はありません。",
+    "render_error": "書き込み内容の検証に失敗したため保存を中止しました：{detail}",
+    "model_error": "設定全体の整合性エラー",
+    "missing_keys": "ファイルにないキー {count} 件（コードの既定値で動作中）：{keys}",
+    "missing_keys_note": "別の環境へそのまま持ち出せる完全な .env にするには、「ファイルにないキーも書き込む」にチェックを入れて保存してください。書き込む値は現在の実効値なので、動作は変わりません。",
+    "fill_missing": "ファイルにないキーも書き込む（{count} 件、現在の実効値で）",
+    "will_fill": "ファイルにないキー {count} 件を現在の実効値で追記します。",
+    "will_create": "保存すると .env を新規作成します（.env.example にフォームの変更を反映した内容）。",
+    "created": ".env を新規作成しました。",
+    "filled": "追記したキー：{count} 件"
+  },
+  "process": {
+    "backend": "backend",
+    "tension_bridge": "TAN_tension bridge",
+    "fusion_probe": "Fusion カバレッジ計測"
+  },
+  "group": {
+    "run_mode": "運用モード",
+    "base": "基本サービス",
+    "spotify": "Spotify",
+    "recommender": "推薦とフィードバック",
+    "tension_bridge": "TAN_tension bridge",
+    "observation": "再生観測",
+    "forward": "結果の送信",
+    "intervention": "継続介入",
+    "runtime": "実行時 / lease"
+  },
+  "preset": {
+    "default_demo": "基本デモ（すべてオフ）",
+    "observation_only": "再生観測のみ",
+    "phase_a_shadow": "Phase A shadow（評価のみ）",
+    "phase_b_execute": "Phase B 固定キューで実行",
+    "phase_c_rerecommend": "Phase C 実行＋再推薦"
+  },
+  "rule": {
+    "loop_without_observation": "介入ループがオンですが再生観測がオフです。サンプル源がないため、ループは起動しません。",
+    "rerecommend_without_execute": "再推薦がオンですが介入の実行がオフです。再推薦は実行器の中でしか組み込まれないため、効果はありません。",
+    "forward_without_observation": "結果の送信がオンですが再生観測がオフです。新しい結果が生まれないため、送るものがありません。",
+    "takeover_enabled": "INTERVENTION_OBSERVE_TAKEOVER が true になっています。この項目はプライバシーレビュー完了前は有効にできません。.env が手動で変更されていないか確認してください。",
+    "band_changed_without_rule_version": "目標帯域を変更しましたが、ルールバージョンが変わっていません。変更前後の達成率が同じルールとして比較されてしまいます。",
+    "bridge_send_mode": "bridge が有効で dry-run がオフです。この設定では --send を付けないと bridge は起動を拒否し、--send を付けると実際に判断を送信します（tension_bridge_start.bat は --dry-run で起動します）。送信する前に、driver context が送信モードの条件を満たしているか確認してください。",
+    "tension_url_mismatch": "再生観測と bridge が別々の TAN_tension を参照しています。意図した設定か確認してください。"
+  },
+  "lock": {
+    "privacy_review": "プライバシーレビューが完了するまでロックされています"
+  },
+  "retired": {
+    "spotify_oauth_in_recommender": "Spotify OAuth は TAN_recommender 側で行われます。Spotify ダッシュボードの登録値と一致させるリダイレクト URI は、TAN_recommender の .env の SPOTIFY_REDIRECT_URI です。"
+  },
+  "preflight": {
+    "title": "デプロイ前チェック（.env の外側）",
+    "intro": "**.env が指している先が実際に用意されているか**を、このマシンから確認します。フォームの値（未保存のものを含む）を使い、確認するだけで何も変更しません。\n\nゼロから再デプロイする順序（`backend/` で実行）：\n1. `uv sync --extra dev --extra mock-ui`（この画面が動いていれば完了済み）\n2. このフォームで .env を保存（ファイルがなければ .env.example を基に作成されます）\n3. PostgreSQL を起動し、`uv run alembic upgrade head` でマイグレーション\n4. driver context（`config/tension_driver_context.json`）を用意\n5. TAN_recommender と TAN_tension を起動\n6. backend を起動（`backend_start.bat`）し、Spotify にログイン\n7. 必要なら tension bridge を起動（`tension_bridge_start.bat`）\n\n各手順の状態は下のボタンで確認できます。",
+    "run": "チェックを実行",
+    "summary": "結果：{summary}",
+    "fix_label": "対処",
+    "status": {
+      "ok": "OK",
+      "info": "情報",
+      "warning": "警告",
+      "error": "エラー",
+      "skipped": "スキップ"
+    },
+    "check": {
+      "database": "データベース",
+      "recommender": "TAN_recommender",
+      "spotify": "Spotify ログイン",
+      "tension": "TAN_tension",
+      "driver_context": "driver context ファイル",
+      "launcher": "backend 起動スクリプト",
+      "backend": "backend プロセス"
+    },
+    "msg": {
+      "db_bad_url": "DATABASE_URL を解析できません。",
+      "db_not_postgres": "PostgreSQL 以外のドライバ（{driver}）のため確認しません。",
+      "db_unreachable": "{host}:{port} に接続できません。PostgreSQL が起動していません。",
+      "db_missing": "データベース {database} が存在しません。",
+      "db_auth": "ユーザー {user} で認証できません。DATABASE_URL のユーザー名・パスワードを確認してください。（{detail}）",
+      "db_failed": "接続できましたが確認に失敗しました：{detail}",
+      "db_not_migrated": "データベース {database} はまだマイグレーションされていません（最新：{head}）。",
+      "db_at_head": "{database} は最新のマイグレーション（{revision}）です。",
+      "db_behind": "マイグレーションが最新ではありません（現在：{current}、最新：{head}）。",
+      "unreachable": "{url} に接続できません。",
+      "reachable": "{url} は応答しています（HTTP {code}）。",
+      "http_status": "{url} が HTTP {code} を返しました。",
+      "spotify_needs_recommender": "TAN_recommender に接続できないため確認できません。",
+      "spotify_endpoint_missing": "TAN_recommender に /v1/spotify/player-token がありません。参照先が正しいか確認してください。",
+      "spotify_logged_in": "ドライバー {driver} は Spotify にログイン済みです。",
+      "spotify_static_only": "ドライバー {driver} はログインしておらず、SPOTIFY_TOKEN（固定トークン、約 1 時間で失効）だけが頼りです。",
+      "spotify_not_logged_in": "ドライバー {driver} は Spotify にログインしていません。再生観測と介入は再生状態を読めません。",
+      "tension_unreachable": "{url}（{keys}）に接続できません。",
+      "tension_ok": "{url}（{keys}）は応答しています。",
+      "driver_context_missing": "{path} がありません。tension bridge と Fusion 計測はこのファイルがないと起動しません。",
+      "driver_context_invalid": "{path} の内容が不正です：{detail}",
+      "driver_context_not_send_ready": "送信モード（dry-run オフ）の条件を満たしていません：{detail}",
+      "driver_context_driver_mismatch": "driver_id が {driver} で、SPOTIFY_DEFAULT_DRIVER_ID（{default_driver}）と一致しません。",
+      "driver_context_ok": "読み込めます（driver_id：{driver}）。",
+      "launcher_missing": "{path} がありません。",
+      "launcher_reload": "再生観測がオンですが、{path} が --reload または --workers 付きで起動します。2 つ目のプロセスが観測ループを奪い合います。",
+      "launcher_port_mismatch": "起動ポート {port} が MUSIC_BACKEND_BASE_URL のポート {expected} と一致しません。bridge と Spotify ログインが backend に届きません。",
+      "launcher_ok": "ポート {port} で起動します。",
+      "backend_not_running": "{url} で backend が動いていません（起動前なら正常です）。",
+      "backend_running": "{url} で backend が動いています。保存した変更は再起動後に反映されます。",
+      "check_crashed": "チェック自体が失敗しました：{detail}"
+    },
+    "fix": {
+      "db_start": "コンテナが既にある場合：`docker start {container}`。初回は（パスワードは DATABASE_URL と同じ値に置き換え）：\n\n```powershell\ndocker run -d --name {container} --restart unless-stopped -e POSTGRES_USER={user} -e POSTGRES_PASSWORD=<password> -e POSTGRES_DB={database} -p {port}:5432 postgres:16\n```\n\n起動後に `uv run alembic upgrade head` を実行してください。",
+      "db_create": "```powershell\ndocker exec {container} createdb -U {user} {database}\nuv run alembic upgrade head\n```",
+      "db_migrate": "```powershell\nuv run alembic upgrade head\n```",
+      "recommender_start": "TAN_recommender を起動するか、推薦グループの RECOMMENDER_BASE_URL を実際の URL に合わせてください。",
+      "spotify_login": "backend を起動した状態で、ブラウザで {login_url} を開いてログインしてください。",
+      "tension_start": "TAN_tension を起動するか、URL を実際の値に合わせてください。",
+      "driver_context_copy": "例をコピーしてから、対象ドライバーの内容に書き換えてください：\n\n```powershell\nCopy-Item \"{example}\" \"{path}\"\n```",
+      "launcher_reload": "観測・介入を動かすときは単一ワーカー、--reload なしで起動してください：`uv run uvicorn app.main:app --host 127.0.0.1 --port 18080`",
+      "backend_start": "`backend_start.bat` をダブルクリックするか、`uv run uvicorn app.main:app --host 127.0.0.1 --port 18080` を実行してください。"
+    }
+  },
+  "field": {
+    "app_name": {"label": "アプリケーション名"},
+    "app_env": {"label": "実行環境名"},
+    "api_prefix": {
+      "label": "API パスのプレフィックス",
+      "note": "変更すると、すべてのエンドポイントと player_test.html の URL が変わります。"
+    },
+    "database_url": {
+      "label": "データベース URL",
+      "note": "asyncpg 形式の PostgreSQL 接続文字列。変更後はマイグレーションの適用先も確認してください。"
+    },
+    "redis_url": {"label": "Redis URL"},
+    "llm_base_url": {"label": "LLM サービスのベース URL"},
+    "spotify_base_url": {"label": "Spotify Web API のベース URL"},
+    "spotify_accounts_base_url": {"label": "Spotify アカウント API のベース URL"},
+    "spotify_token": {"label": "Spotify アクセストークン（固定）"},
+    "spotify_client_id": {"label": "Spotify クライアント ID"},
+    "spotify_client_secret": {"label": "Spotify クライアントシークレット"},
+    "spotify_default_driver_id": {
+      "label": "既定のドライバー ID",
+      "note": "driver_id を指定しない API 呼び出しと、観測・介入ループが使うドライバーです。"
+    },
+    "spotify_scope": {"label": "Spotify OAuth スコープ"},
+    "recommender_store_mode": {
+      "label": "推薦ストアのモード",
+      "note": "memory_db_fallback：メモリを優先し、なければ DB を参照します。"
+    },
+    "recommender_base_url": {"label": "推薦サービス（TAN_recommender）のベース URL"},
+    "recommender_timeout_ms": {"label": "推薦サービスのタイムアウト（ms）"},
+    "auto_observation_enabled": {
+      "label": "再生フィードバックの自動送信",
+      "note": "player_test.html が 30 秒 / 120 秒の再生観測を自動で送ります。介入のスイッチではありません。"
+    },
+    "playback_observation_enabled": {
+      "label": "再生観測",
+      "note": "TAN_tension と Spotify をポーリングし、被験者の生体データを保存するバックグラウンドループを起動します。介入ループの前提です。"
+    },
+    "observation_poll_interval_sec": {"label": "観測のポーリング間隔（秒）"},
+    "observation_pre_roll_sec": {"label": "プリロールのバッファ長（秒）"},
+    "observation_baseline_window_sec": {"label": "ベースライン窓（秒）"},
+    "observation_effect_start_sec": {
+      "label": "効果窓の開始（秒）",
+      "note": "最初の 1 分は生理的な遅れと前の曲の持ち越しを含むため、効果窓はその後から始めます。介入の評価窓はこれより前に掛かってはいけません。"
+    },
+    "observation_min_baseline_samples": {"label": "ベースラインの最小サンプル数"},
+    "observation_min_effect_samples": {"label": "効果窓の最小サンプル数"},
+    "observation_min_coverage_ratio": {"label": "最小カバレッジ率"},
+    "observation_early_skip_sec": {"label": "早期スキップと判定する秒数"},
+    "observation_late_skip_completion": {"label": "後半スキップと判定する再生割合"},
+    "observation_pause_grace_sec": {"label": "一時停止の猶予（秒）"},
+    "observation_lost_grace_sec": {"label": "再生情報喪失の猶予（秒）"},
+    "observation_completion_grace_ms": {
+      "label": "再生完了の猶予（ms）",
+      "note": "クロスフェードやポーリング間隔のせいで、自然な曲送りがユーザーのスキップと判定されるのを防ぎます。"
+    },
+    "observation_grade_threshold": {"label": "評価のしきい値"},
+    "observation_target_level_calm_down": {
+      "label": "calm_down の目標 Fusion レベル",
+      "note": "効果台帳（oriented_gain）が使う単一の目標点です。介入の目標帯域とは別の値です。"
+    },
+    "observation_target_level_refresh_up": {
+      "label": "refresh_up の目標 Fusion レベル",
+      "note": "効果台帳（oriented_gain）が使う単一の目標点です。介入の目標帯域とは別の値です。"
+    },
+    "observation_tension_base_url": {
+      "label": "観測が参照する TAN_tension の URL",
+      "note": "通常は bridge の TAN_tension URL と同じ値にします。"
+    },
+    "observation_tension_timeout_ms": {"label": "観測の TAN_tension タイムアウト（ms）"},
+    "observation_tension_max_age_sec": {"label": "許容するスナップショットの古さ（秒）"},
+    "observation_recommendation_lookup_window_min": {"label": "推薦との照合期間（分）"},
+    "observation_include_unrecommended": {
+      "label": "推薦外の曲も観測する",
+      "note": "推薦に対応しない再生は評価できないため、生体データを保存する目的がありません。通常はオフのままにします。"
+    },
+    "observation_sample_retention_days": {
+      "label": "生体サンプルの保存日数",
+      "note": "被験者由来のデータです。研究のデータポリシーに従って設定してください。"
+    },
+    "observation_forward_enabled": {
+      "label": "結果を TAN_recommender へ送信",
+      "note": "観測結果の送信（Phase 2）。再生観測だけをローカルで集める場合はオフにします。"
+    },
+    "observation_forward_interval_sec": {"label": "送信間隔（秒）"},
+    "observation_forward_batch_size": {"label": "1 回の送信件数"},
+    "observation_forward_max_attempts": {
+      "label": "送信の最大試行回数",
+      "note": "この回数を超えた行は諦め、古い順のキューが 1 件のせいで詰まらないようにします。"
+    },
+    "intervention_loop_enabled": {
+      "label": "介入ループ",
+      "note": "推薦曲の再生中に Fusion を目標帯域と比べ続け、取るべき行動を記録します。再生観測が必要です。"
+    },
+    "intervention_execute_enabled": {
+      "label": "介入を実行（実際に再生を制御）",
+      "note": "オンにすると、判断が実際の再生コマンドになります。目標帯域が曲を切り替えるタイミングを決めるため、帯域の業務確認が済むまではオンにしないでください。"
+    },
+    "intervention_evaluation_first_sec": {
+      "label": "最初の評価（秒）",
+      "note": "最初の評価 − 評価窓 は、効果窓の開始以上でなければなりません。"
+    },
+    "intervention_evaluation_interval_sec": {"label": "評価の間隔（秒）"},
+    "intervention_evaluation_window_sec": {"label": "評価窓の長さ（秒）"},
+    "intervention_target_hold_sec": {"label": "目標達成とみなす維持時間（秒）"},
+    "intervention_min_valid_samples": {"label": "評価に必要な最小有効サンプル数"},
+    "intervention_min_coverage_ratio": {"label": "評価に必要な最小カバレッジ率"},
+    "intervention_progress_threshold": {"label": "進捗のしきい値"},
+    "intervention_confirm_evaluations": {
+      "label": "切り替えに必要な連続評価数",
+      "note": "Fusion は 1〜5 の離散値のため、1 回のノイズで切り替わらないよう同じ方向の評価を複数回求めます。"
+    },
+    "intervention_min_switch_interval_sec": {"label": "切り替えの最小間隔（秒）"},
+    "intervention_max_consecutive_unknown": {"label": "連続して判定不能を許す回数"},
+    "intervention_max_verify_rebounds": {"label": "検証中のリバウンド許容回数"},
+    "intervention_suspend_max_sec": {"label": "一時停止状態の最大時間（秒）"},
+    "intervention_max_attempts": {"label": "1 回の介入での最大試行曲数"},
+    "intervention_max_duration_sec": {"label": "1 回の介入の最大時間（秒）"},
+    "intervention_observe_takeover": {
+      "label": "ユーザーが選んだ曲への引き継ぎ観測",
+      "note": "ドライバーが自分で選んだ曲の生体データを保存することになるため、プライバシーレビューが通るまで false のままにします。false の間、手動再生はセッションを取り消します。"
+    },
+    "intervention_target_rule_version": {
+      "label": "目標ルールのバージョン",
+      "note": "各セッションに固定されます。目標帯域を変えたら必ず上げてください。"
+    },
+    "intervention_calm_down_low": {
+      "label": "calm_down 目標帯域の下限",
+      "note": "達成判定に使う帯域です。業務の確認待ち（設計 §17.3-1）。変更したらルールバージョンも上げてください。"
+    },
+    "intervention_calm_down_high": {
+      "label": "calm_down 目標帯域の上限",
+      "note": "達成判定に使う帯域です。業務の確認待ち（設計 §17.3-1）。変更したらルールバージョンも上げてください。"
+    },
+    "intervention_refresh_up_low": {
+      "label": "refresh_up 目標帯域の下限",
+      "note": "達成判定に使う帯域です。業務の確認待ち（設計 §17.3-1）。変更したらルールバージョンも上げてください。"
+    },
+    "intervention_refresh_up_high": {
+      "label": "refresh_up 目標帯域の上限",
+      "note": "達成判定に使う帯域です。業務の確認待ち（設計 §17.3-1）。変更したらルールバージョンも上げてください。"
+    },
+    "intervention_rerecommend_enabled": {
+      "label": "状況に応じた再推薦（Phase C）",
+      "note": "オフの場合、介入開始時に確定したキューをそのまま再生します（Phase B と同じ）。介入の実行が必要です。"
+    },
+    "intervention_rerecommend_timeout_ms": {
+      "label": "再推薦のタイムアウト（ms）",
+      "note": "再推薦全体の上限です。超えたらローカルのキューを再生します。遅延を隠すために大きくしないでください。"
+    },
+    "intervention_rerecommend_limit": {"label": "再推薦で要求する候補数"},
+    "loop_owner_lease_ttl_sec": {
+      "label": "ループ所有 lease の TTL（秒）",
+      "note": "ハートビート間隔の 3 倍以上が必要です。"
+    },
+    "loop_owner_lease_heartbeat_sec": {"label": "lease のハートビート間隔（秒）"},
+    "tension_bridge_enabled": {
+      "label": "TAN_tension bridge",
+      "note": "独立プロセス（tension_bridge_start.bat）の設定です。backend の再起動では反映されません。"
+    },
+    "tension_api_base_url": {"label": "TAN_tension API の URL"},
+    "tension_api_timeout_ms": {"label": "TAN_tension API のタイムアウト（ms）"},
+    "tension_poll_interval_sec": {"label": "bridge のポーリング間隔（秒）"},
+    "tension_max_acceptable_age_sec": {"label": "許容するスナップショットの古さ（秒）"},
+    "tension_bridge_dry_run": {
+      "label": "dry-run（送信しない）",
+      "note": "オフにすると、bridge は明示的な --send フラグなしでは起動しなくなります。--send を付けたときだけ backend に実際の判断リクエストを送ります。"
+    },
+    "music_backend_base_url": {"label": "bridge の送信先 backend URL"},
+    "music_backend_timeout_ms": {"label": "backend 送信のタイムアウト（ms）"},
+    "tension_decision_cooldown_sec": {"label": "判断のクールダウン（秒）"},
+    "tension_driver_context_file": {
+      "label": "driver context ファイル",
+      "note": "backend ディレクトリからの相対パス。この画面では編集しません。"
+    }
+  }
+}
