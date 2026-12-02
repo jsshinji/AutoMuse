@@ -40,7 +40,7 @@ flowchart LR
 | 設定エディタとデプロイ前チェック | `a8bf4e4`、`27ff87a`、`e7e69db`；[config_editor/](../../backend/app/infra/config_editor/) | `test/test_config_editor_*.py`、`test/test_settings_ui.py` の単体テスト。開発サーバー上での受け入れ記録はない |
 | Phase D：方策の校正、因果検証、適用範囲の拡大 | 未着手 | 完了記録はまだない。A–C の工学的な受け入れを、介入の有効性の証明と解釈してはならない |
 
-9 月 7 日の記録にあるテスト数（mimamori 870、recommender 294）は、その受け入れ時点の過去の数値です。2026-10-14 にこの基準で本リポジトリのテストを再実行した結果は、リポジトリのルートでの `pytest test/` が 1015 passed、`backend/` での `python -m pytest app/tests` が 22 passed でした。recommender は再実行していません。2026-11-11 の未使用コード整理で `backend/app/tests` を `test/` に統合しました（重複する 3 ファイルを削除し、4 ファイルを移動）。以後のテストは `test/` のみで、リポジトリのルートでの `pytest test/` は 1037 passed です。`test/` はリポジトリのルートで実行する必要があります。`backend/` で実行するとローカルの `.env` が読み込まれ、観測がオンの場合は「既定でオフ」を確認する 4 件のアサーションが失敗します。
+9 月 7 日の記録にあるテスト数（mimamori 870、recommender 294）は、その受け入れ時点の過去の数値です。2026-10-14 にこの基準で本リポジトリのテストを再実行した結果は、リポジトリのルートでの `pytest test/` が 1015 passed、`backend/` での `python -m pytest app/tests` が 22 passed でした。recommender は再実行していません。2026-11-11 の未使用コード整理で `backend/app/tests` を `test/` に統合しました（重複する 3 ファイルを削除し、4 ファイルを移動）。以後のテストは `test/` のみで、リポジトリのルートでの `pytest test/` は 1037 passed でした。2026-12-02 に `GET /poc/music/decision/latest` のテスト 6 件を追加し、1043 passed です。`test/` はリポジトリのルートで実行する必要があります。`backend/` で実行するとローカルの `.env` が読み込まれ、観測がオンの場合は「既定でオフ」を確認する 4 件のアサーションが失敗します。
 
 ## 3. 3 種類のフィードバック／制御の仕組み
 
@@ -71,6 +71,7 @@ flowchart LR
 |---|---|
 | `GET /healthz` | プロセスの生存確認。DB、recommender、Spotify、ループの準備完了を示すものではない |
 | `POST /poc/music/decision` | ルールと推薦のオーケストレーション；[routes_decision.py](../../backend/app/api/routes_decision.py) |
+| `GET /poc/music/decision/latest` | 保存済みの判定結果（`MusicDecisionResponse` 全体）を返す読み取り専用 API。`context_id` を指定するとその判定、省略すると最新。判定理由、音楽戦略、トレースを含む点が `/player/latest-recommendations` と異なる；[routes_decision.py](../../backend/app/api/routes_decision.py) |
 | `POST /poc/music/playback/execute` | 再生、一時停止、曲の切り替え；[routes_playback.py](../../backend/app/api/routes_playback.py) |
 | `POST /poc/music/observation/ingest` | ユーザーの行動フィードバック；[routes_observation.py](../../backend/app/api/routes_observation.py) |
 | `POST /poc/music/player/resolve` | 楽曲の解決；[routes_player.py](../../backend/app/api/routes_player.py) |

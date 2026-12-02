@@ -47,6 +47,32 @@ paths:
             application/json:
               schema:
                 $ref: ./music_error_response.schema.json
+  /poc/music/decision/latest:
+    get:
+      summary: Return the latest stored decision, or the one for a context
+      operationId: getLatestMusicDecision
+      parameters:
+        - name: context_id
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Stored decision
+          content:
+            application/json:
+              schema:
+                $ref: ./music_decision_response.schema.json
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: ./music_error_response.schema.json
+        "404":
+          description: No decision has been stored yet
   /poc/music/playback/execute:
     post:
       summary: Execute playback action

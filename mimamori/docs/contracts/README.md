@@ -26,6 +26,8 @@ Frozen sensor contract: [tension/v1](tension/v1/README.md). Change schemas, exam
 - `POST /poc/music/decision`
   - request: `music_decision_request.schema.json`
   - response: `music_decision_response.schema.json`
+- `GET /poc/music/decision/latest` (optional `context_id`)
+  - response: `music_decision_response.schema.json` (the stored decision, read-only)
 - `POST /poc/music/playback/execute`
   - request: `music_playback_execute_request.schema.json`
   - response: `music_playback_execute_response.schema.json`

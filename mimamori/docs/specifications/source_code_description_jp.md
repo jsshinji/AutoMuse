@@ -176,7 +176,7 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 | 6 | `app/adapters/spotify_player_state_client.py` | Python ソース | 23 | 観測用の Spotify 再生状態取得 | 納品対象 | 4.8 |
 | 7 | `app/api/__init__.py` | Python ソース | 2 | api パッケージ宣言（コメントのみ） | 納品対象 | 4.2 |
 | 8 | `app/api/errors.py` | Python ソース | 38 | 検証エラー400・内部エラー500の共通応答 | 納品対象 | 4.2 |
-| 9 | `app/api/routes_decision.py` | Python ソース | 20 | 推薦判定 API（POST /decision） | 納品対象 | 4.2 |
+| 9 | `app/api/routes_decision.py` | Python ソース | 36 | 推薦判定 API（POST /decision、GET /decision/latest） | 納品対象 | 4.2 |
 | 10 | `app/api/routes_intervention.py` | Python ソース | 169 | 継続介入ループの状態参照 API（3 本） | 納品対象 | 4.2 |
 | 11 | `app/api/routes_observation.py` | Python ソース | 20 | 観測登録 API（POST /observation/ingest） | 納品対象 | 4.2 |
 | 12 | `app/api/routes_playback.py` | Python ソース | 20 | 再生指示 API（POST /playback/execute） | 納品対象 | 4.2 |
@@ -196,7 +196,7 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 | 26 | `app/infra/config_editor/validation.py` | Python ソース | 199 | .env 候補の 3 段階検証と高リスク判定 | 納品対象 | 4.7 |
 | 27 | `app/infra/db.py` | Python ソース | 17 | SQLAlchemy 非同期エンジンの生成 | 納品対象 | 4.5 |
 | 28 | `app/infra/idempotency.py` | Python ソース | 20 | プロセス内メモリの冪等キーストア | 納品対象 | 4.5 |
-| 29 | `app/infra/latest_decision.py` | Python ソース | 20 | 直近の推薦判定結果のメモリ保持 | 納品対象 | 4.5 |
+| 29 | `app/infra/latest_decision.py` | Python ソース | 44 | 直近の推薦判定結果のメモリ保持と、保存済み判定の検索 | 納品対象 | 4.5 |
 | 30 | `app/infra/logging.py` | Python ソース | 9 | ログ出力の初期化（標準エラー出力） | 納品対象 | 4.5 |
 | 31 | `app/infra/owner_lease.py` | Python ソース | 358 | バックグラウンドループの単一オーナーリース | 納品対象 | 4.5 |
 | 32 | `app/infra/repositories/__init__.py` | Python ソース | 2 | パッケージ宣言（docstring のみ） | 納品対象 | 4.6 |
@@ -330,7 +330,7 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 - `test/test_spotify_player.py`：`app.main.app` を `TestClient` で起動し、ルーターの登録結果を通して API を検証する（4.2 を参照）
 - `lifespan()` の動作（ループとリースの起動・停止）を検証するテストはない。`test/test_playback_observation_api.py` は lifespan を伴ってアプリを起動するが、その動作は検証していない
 - 検証ツール：`tools/` に本ファイルを直接対象とするものはない。起動は `backend_start.bat` で行う
-- リポジトリ直下 `test/`：`test_healthz.py`（1 件）、`test_decision_api.py`（4 件）、`test_observation_api.py`（4 件）、`test_playback_api.py`（5 件）、`test_playback_observation_api.py`（22 件）、`test_intervention_api.py`（11 件）（第 9 章を参照）
+- リポジトリ直下 `test/`：`test_healthz.py`（1 件）、`test_decision_api.py`（4 件）、`test_decision_latest_api.py`（6 件）、`test_observation_api.py`（4 件）、`test_playback_api.py`（5 件）、`test_playback_observation_api.py`（22 件）、`test_intervention_api.py`（11 件）（第 9 章を参照）
 
 ---
 
@@ -352,7 +352,7 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 
 | ファイル | 担当するパス（`API_PREFIX` 以下） | 種別 |
 |---|---|---|
-| `routes_decision.py` | `POST /decision` | 推薦判定 |
+| `routes_decision.py` | `POST /decision`、`GET /decision/latest` | 推薦判定、保存済み判定の参照 |
 | `routes_playback.py` | `POST /playback/execute` | 再生指示 |
 | `routes_observation.py` | `POST /observation/ingest` | 推薦後の観測（手動・自動フィードバック） |
 | `routes_playback_observation.py` | `/playback/observation/*`（5 本） | 再生観測ループの制御・参照 |
@@ -383,17 +383,17 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 | 依存 | FastAPI のみ |
 | 備考 | 検証エラーの応答には、入力値そのものは含めない |
 
-##### ② `routes_decision.py`（20 行）
+##### ② `routes_decision.py`（36 行）
 
 | 項目 | 内容 |
 |---|---|
-| 役割 | 推薦判定 API |
-| 主要な公開要素 | `router`、`get_service()`、`post_decision()` |
-| エンドポイント | `POST /decision` |
-| 入力 | `MusicDecisionRequest`（コンテキスト ID、イベント種別、運転者プロファイル、現在の状態（感情・疲労・ストレス・心拍）、運転状況、環境、ポリシー制約） |
+| 役割 | 推薦判定 API と、保存済み判定の参照 API |
+| 主要な公開要素 | `router`、`get_service()`、`post_decision()`、`get_latest_decision()` |
+| エンドポイント | `POST /decision`、`GET /decision/latest` |
+| 入力 | `POST`：`MusicDecisionRequest`（コンテキスト ID、イベント種別、運転者プロファイル、現在の状態（感情・疲労・ストレス・心拍）、運転状況、環境、ポリシー制約）<br>`GET`：`context_id`（任意、1 文字以上） |
 | 出力 | `MusicDecisionResponse` |
-| 処理概要 | リクエストごとに `DecisionService` を生成し、`decide()` の結果をそのまま返す |
-| 依存 | `services.decision_service.DecisionService`、`schemas.request_models`、`schemas.response_models` |
+| 処理概要 | ・`POST /decision`：リクエストごとに `DecisionService` を生成し、`decide()` の結果をそのまま返す<br>・`GET /decision/latest`：`latest_decision.find_decision_response()` で保存済みの判定を探し、そのまま返す。見つからなければ 404。副作用はない。UI モジュール（`../UI/`）の解説画面が判定理由を表示するために使う |
+| 依存 | `services.decision_service.DecisionService`、`infra.latest_decision`、`schemas.request_models`、`schemas.response_models` |
 
 ##### ③ `routes_playback.py`（20 行）
 
@@ -440,7 +440,7 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 | エンドポイント | ・`POST /player/resolve`：入力 `SpotifyTrackResolveRequest`（曲名、アーティスト、アルバム、市場、件数）。`SpotifyPlayerService.resolve_track()` で楽曲を検索し、`matched`／`not_found`／`mocked` を返す<br>・`GET /player/test`：`app/static/player_test.html` を `FileResponse` で返す<br>・`GET /player/config`：`AUTO_OBSERVATION_ENABLED` の値を返す<br>・`GET /player/latest-recommendations`：入力 `context_id`（任意）。最新、または指定コンテキストの推薦結果を返す<br>・`GET /player/token`：入力 `driver_id`（任意）。Spotify Web Playback SDK 用のアクセストークンを返す<br>・`GET /player/login`：入力 `driver_id`、`return_url`（任意）。TAN_recommender のログイン画面へ 302 でリダイレクトする<br>・`GET /player/callback`：「認可処理は推薦サービスに移った」旨の固定 HTML を返す。受け取った `code`、`state`、`error` は使用しない |
 | 主な判定規則 | ・`latest-recommendations`：`context_id` 指定時は DB（`music_recommendation_snapshot`）を検索し、無ければプロセス内に保持した最新の判定結果（`latest_decision_store`）のコンテキスト ID が一致する場合に限りそれを使う。未指定時は DB の最新、無ければプロセス内の最新を使う。どちらも無ければ 404<br>・`token`：まず TAN_recommender の `/v1/spotify/player-token` に `driver_id` を付けて問い合わせ、`available=true` ならその結果を使う。通信エラー（`httpx.HTTPError`）の場合や利用不可の場合は、環境変数 `SPOTIFY_TOKEN` を使う（`source="static_env"`）。どちらも無ければ 404<br>・取得したトークンのスコープに `REQUIRED_WEB_PLAYBACK_SCOPES` が不足している場合は 409（`SPOTIFY_SCOPE_MISSING`、不足スコープと付与済みスコープを含む）を返す。ただし `source="static_env"` でスコープ情報が無い場合は検査しない<br>・`login`：`driver_id`（未指定時は `SPOTIFY_DEFAULT_DRIVER_ID`）、`return_url`（未指定時は `/player/test` の URL）、`SPOTIFY_SCOPE`、`show_dialog=true`、`force_reauthorize=true` をクエリに付ける |
 | 出力 | `SpotifyTrackResolveResponse`、HTML ファイル、`PlayerConfigResponse`、`LatestRecommendationsResponse`、`SpotifyPlayerTokenResponse`（`access_token`、`token_type`、`scope`、`expires_in`、`source` を含む）、リダイレクト応答、固定 HTML |
-| 依存 | `infra.settings`、`infra.latest_decision`、`infra.repositories.recommendation_repository`、`services.spotify_player_service`、`schemas.player_models`、`httpx` |
+| 依存 | `infra.settings`、`infra.latest_decision`（`find_decision_response()`）、`services.spotify_player_service`、`schemas.player_models`、`httpx` |
 | 外部通信 | TAN_recommender `GET /v1/spotify/player-token`（タイムアウト `RECOMMENDER_TIMEOUT_MS`、既定 3,000 ms）。`/player/resolve` はサービス経由で Spotify Web API を利用する |
 | 障害時の挙動 | TAN_recommender への問合せが失敗した場合は例外を握りつぶし、`SPOTIFY_TOKEN` による代替に進む |
 | 備考 | `/player/token` は Spotify のアクセストークンを応答本文で返す。本 API に認証はないため、到達できる呼び出し元であれば取得できる |
@@ -497,7 +497,7 @@ API サーバーを複数起動した場合、バックグラウンドループ�
 - `test/test_spotify_player.py`：`/player/resolve`（トークン無しでのモック応答）、`/player/test`（HTML の配信と主要要素）、`/player/latest-recommendations`、`/player/token`（未認可時の 404、スコープ不足時の 409）、`/player/login`（302 とクエリ内容）、`/playback/execute`（トークン無しでのモック成功）を検証する
 - `test/test_mock_event_trigger_ui.py`：`tools/mock_event_trigger_ui.py` が生成する `/poc/music/player/test?...` の URL を検証する
 - 検証ツール：`tools/mock_event_trigger_ui.py`（`/decision` への送信とテスト画面の起動）、`tools/tension_bridge.py`（`/decision` への送信、`/intervention/active` の参照）
-- リポジトリ直下 `test/`：`test_decision_api.py`（4 件）、`test_observation_api.py`（4 件）、`test_playback_api.py`（5 件）、`test_playback_observation_api.py`（22 件）、`test_intervention_api.py`（11 件）、`test_intervention_metrics.py`（15 件）（第 9 章を参照）
+- リポジトリ直下 `test/`：`test_decision_api.py`（4 件）、`test_decision_latest_api.py`（6 件）、`test_observation_api.py`（4 件）、`test_playback_api.py`（5 件）、`test_playback_observation_api.py`（22 件）、`test_intervention_api.py`（11 件）、`test_intervention_metrics.py`（15 件）（第 9 章を参照）
 
 ### 4.3 サービス層：`app/services/`
 
@@ -1302,14 +1302,15 @@ main.py 終了時 ────► OwnerLease.stop()       リース行を削除�
 | 永続化／外部通信 | なし |
 | 備考 | プロセスごとに独立しており、複数プロセス間では重複を検出できない。再起動で内容は消える |
 
-##### ⑥ `latest_decision.py`（20 行）
+##### ⑥ `latest_decision.py`（44 行）
 
 | 項目 | 内容 |
 |---|---|
-| 役割 | 直近 1 件の推薦判定結果をプロセス内メモリに保持する |
-| 主要な公開要素 | `InMemoryLatestDecisionStore`（`save()`、`get()`、`clear()`）、モジュール共有インスタンス `latest_decision_store` |
+| 役割 | 直近 1 件の推薦判定結果をプロセス内メモリに保持し、保存済みの判定を検索する |
+| 主要な公開要素 | `InMemoryLatestDecisionStore`（`save()`、`get()`、`clear()`）、モジュール共有インスタンス `latest_decision_store`、`find_decision_response(context_id=None, repository=None)` |
 | 入力 | `MusicDecisionResponse`（推薦判定 API の応答） |
-| 呼び出し元 | `services/decision_service.py`（判定のたびに `save()`）、`api/routes_player.py`（DB から最新の推薦結果を取得できない場合の代替として `get()`） |
+| 主な判定規則 | `find_decision_response()`：`context_id` 指定時は DB（`music_recommendation_snapshot`）を検索し、無ければメモリ上の判定のコンテキスト ID が一致する場合に限りそれを返す。未指定時は DB の最新、無ければメモリ上の最新を返す |
+| 呼び出し元 | `services/decision_service.py`（判定のたびに `save()`）、`api/routes_player.py`（`/player/latest-recommendations`）と `api/routes_decision.py`（`/decision/latest`）が `find_decision_response()` を使う |
 | 永続化／外部通信 | なし。保持するのは最後の 1 件のみで、運転者ごとには分けない |
 
 ##### ⑦ `logging.py`（9 行）
@@ -2223,6 +2224,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | メソッド | パス | 実装ファイル | 概要 | 契約スキーマ |
 |---|---|---|---|---|
 | POST | `/poc/music/decision` | `app/api/routes_decision.py` | 走行中の状態・運転状況から推薦判定を行い、推薦曲と再生アクションを返す | `music_poc_openapi.yaml`（`postMusicDecision`）、`music_decision_request.schema.json`、`music_decision_response.schema.json`、`music_error_response.schema.json` |
+| GET | `/poc/music/decision/latest` | `app/api/routes_decision.py` | 保存済みの判定結果（最新、または指定コンテキスト）を返す | `music_poc_openapi.yaml`（`getLatestMusicDecision`）、`music_decision_response.schema.json` |
 | POST | `/poc/music/playback/execute` | `app/api/routes_playback.py` | 指定デバイスへの再生・一時停止・切替を指示する | `music_poc_openapi.yaml`（`postPlaybackExecute`）、`music_playback_execute_request.schema.json`、`music_playback_execute_response.schema.json`、`music_error_response.schema.json` |
 | POST | `/poc/music/observation/ingest` | `app/api/routes_observation.py` | 推薦後 30／120 秒時点の観測（ユーザー操作、状態の変化量）を登録する | `music_poc_openapi.yaml`（`postObservationIngest`）、`music_observation_ingest_request.schema.json`、`music_observation_ingest_response.schema.json`、`music_error_response.schema.json` |
 | GET | `/poc/music/playback/observation/status` | `app/api/routes_playback_observation.py` | 再生観測ループの有効状態、実行状態、オーナーリース、転送待ち件数、カウンタを返す | ― |
@@ -2814,7 +2816,7 @@ MPL-2.0 では一般に、対象ファイルを頒布する場合に当該ファ
 
 | 置き場所 | ファイル数 | テスト関数 | 実行ケース数 | 位置付け |
 |---|---|---|---|---|
-| リポジトリ直下の `test/` | 56（ほかに補助ファイル 5） | 821 | 1,037 | バックエンドを対象とする単体・結合・契約テスト一式。`conftest.py` が `backend/` を import パスに加え、`app.*` と `tools.*` を直接テストする |
+| リポジトリ直下の `test/` | 57（ほかに補助ファイル 5） | 827 | 1,043 | バックエンドを対象とする単体・結合・契約テスト一式。`conftest.py` が `backend/` を import パスに加え、`app.*` と `tools.*` を直接テストする |
 
 「実行ケース数」は、パラメータ化による展開後の件数である。`test/` はリポジトリ直下にあるが、本書の対象であるバックエンドを検証するテストであるため、本章に含める。
 
@@ -2844,6 +2846,7 @@ MPL-2.0 では一般に、対象ファイルを頒布する場合に当該ファ
 | `test_normalize_candidate_source.py` | `app/services/decision_service.py` | 6 | 候補取得元タグの正規化 |
 | `test_decision_service.py` | `app/services/decision_service.py`、`app/services/intervention/starter.py` | 19 | 推薦判定の組立て（ルールの適用、音楽戦略、自動再生の真理値表、縮退応答、トレース） |
 | `test_decision_api.py` | `app/api/routes_decision.py`、`app/main.py` | 4 | `POST /poc/music/decision` の結合試験（推薦サービスは模擬）。検証エラー時の 400（`VALIDATION_ERROR`）を含む |
+| `test_decision_latest_api.py` | `app/api/routes_decision.py`、`app/infra/latest_decision.py` | 6 | `GET /poc/music/decision/latest`（判定全体の返却、`context_id` 指定、未保存時の 404、空の `context_id` の 400）と、DB 優先・メモリ代替の検索順（リポジトリは模擬） |
 | `test_feedback_engine.py` | `app/services/feedback_engine.py` | 4 | 操作種別からフィードバック種別への変換 |
 | `test_feedback_engine_ingest.py` | `app/services/feedback_engine.py`、`app/infra/repositories/recommendation_repository.py` | 3 | 状態変化量の任意指定と、`source` の引継ぎ |
 | `test_observation_service.py` | `app/services/observation_service.py` | 3 | 観測取込（保存・転送の失敗を許容する動作） |

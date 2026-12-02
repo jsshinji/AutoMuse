@@ -8,8 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 
 from app.infra.settings import get_settings
-from app.infra.latest_decision import latest_decision_store
-from app.infra.repositories.recommendation_repository import RecommendationRepository
+from app.infra.latest_decision import find_decision_response
 from app.schemas.player_models import (
     LatestRecommendationsResponse,
     PlayerConfigResponse,
@@ -75,18 +74,7 @@ async def get_player_config() -> PlayerConfigResponse:
 async def get_latest_recommendations(
     context_id: str | None = Query(default=None, min_length=1),
 ) -> LatestRecommendationsResponse:
-    repository = RecommendationRepository()
-    latest = None
-    if context_id:
-        latest = await repository.get_decision_response_by_context(context_id)
-        fallback = latest_decision_store.get()
-        if latest is None and fallback is not None and fallback.context_id == context_id:
-            latest = fallback
-    else:
-        latest = await repository.get_latest_decision_response()
-        if latest is None:
-            latest = latest_decision_store.get()
-
+    latest = await find_decision_response(context_id)
     if latest is None:
         raise HTTPException(
             status_code=404,

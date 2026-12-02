@@ -41,6 +41,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **`GET /poc/music/decision/latest` (optional `context_id`)** returns the
+  stored `MusicDecisionResponse` as a whole — reason, music strategy and trace
+  included — read-only. The UI module's explainer screen uses it to show why
+  the tracks were picked; `/player/latest-recommendations` only carries the
+  target effect and the track list. Both endpoints now share one lookup,
+  `latest_decision.find_decision_response()` (database snapshot first, the
+  in-memory copy as fallback). Interface A-1 in `../UI/docs/02-architecture.md`.
+
 - **Settings editor for `backend/.env` (P1).** `tools/settings_ui.py` /
   `settings_ui_start.bat` serve a local Gradio form at
   `http://127.0.0.1:17861`, grouped by feature, with the five run-mode presets
