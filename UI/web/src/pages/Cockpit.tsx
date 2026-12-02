@@ -1,0 +1,120 @@
+import { INTERVENTION_LINE, LEVEL_LABEL, MODE, STATUS_LABEL, formatMs } from "../copy";
+import { Orb } from "../components/Orb";
+import type { UiState } from "../types";
+
+const SWITCH_NOTICE_MS = 5_000;
+const DONE_NOTICE_MS = 10_000;
+
+/** One quiet line about the intervention (03-screens §2). Temporary notices are
+ *  measured on the event clock, scaled so a 4x replay keeps them on screen 5 s. */
+function interventionLine(state: UiState, clockMs: number): string | null {
+  const iv = state.intervention;
+  if (!iv?.intervention_id) return null;
+  const speed = state.source.mode === "replay" ? state.source.speed ?? 1 : 1;
+  const last = [...state.transitions].reverse().find((t) => t.occurred_at_utc);
+  if (last?.occurred_at_utc) {
+    const age = clockMs - Date.parse(last.occurred_at_utc);
+    if (last.suggested_action === "switch_track" && age < SWITCH_NOTICE_MS * speed) return "別の曲を試します";
+    if (last.to_state === "completed" && age < DONE_NOTICE_MS * speed) return "目標の状態に近づきました";
+  }
+  return INTERVENTION_LINE[iv.state ?? ""] ?? null;
+}
+
+export function Cockpit({ state, clockMs }: { state: UiState; clockMs: number }) {
+  const tension = state.tension;
+  const status = tension?.measurement_status ?? "not_started";
+  const measuring = status === "valid" || status === "degraded";
+  const level = tension?.fusion_level;
+  const effect = state.decision?.target_effect ?? null;
+  const mode = effect ? MODE[effect] : null;
+  const playback = state.playback;
+  const recommendations = state.decision?.recommendations ?? [];
+  const current = playback ? recommendations.find((r) => r.track_id === playback.track_id) : undefined;
+  const upNext = recommendations.filter((r) => r.track_id !== playback?.track_id).slice(0, 4);
+  const line = interventionLine(state, clockMs);
+  const progress = playback && playback.duration_ms > 0 ? Math.min(1, playback.position_ms / playback.duration_ms) : 0;
+
+  return (
+    <main className={`cockpit ${effect ? `mode-${effect}` : ""}`}>
+      <section className="panel state-panel" aria-labelledby="state-title">
+        <p className="eyebrow">Current state</p>
+        <Orb level={level} measuring={measuring} mode={effect} />
+        <h2 id="state-title" className={`state-title ${status === "degraded" ? "is-dim" : ""}`}>
+          {measuring && typeof level === "number" ? LEVEL_LABEL[Math.round(level)] : STATUS_LABEL[status] ?? "—"}
+        </h2>
+        {status === "degraded" && <p className="state-note">{STATUS_LABEL.degraded}</p>}
+        <dl className="state-metrics">
+          <div>
+            <dt>モード</dt>
+            <dd>{mode?.name ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>いまの様子</dt>
+            <dd>{line ?? "—"}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="panel player-panel" aria-labelledby="now-title">
+        <div className="player-heading">
+          <p className="eyebrow">Now playing</p>
+          {mode && <span className="chip">{mode.sub}</span>}
+        </div>
+        <div className="album-art" aria-hidden="true">
+          {playback?.image_url ? <img src={playback.image_url} alt="" /> : <span>♫</span>}
+        </div>
+        <div className="track-copy">
+          <h1 id="now-title">{playback?.title ?? "音楽を選んでいます"}</h1>
+          <p>{playback?.artist ?? (state.decision ? "まもなく再生します" : "状態に合う音楽を準備しています")}</p>
+        </div>
+        <div className="progress" aria-label="再生位置">
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${progress * 100}%` }} />
+          </div>
+          <div className="progress-times">
+            <span>{playback ? formatMs(playback.position_ms) : "0:00"}</span>
+            <span>{playback ? formatMs(playback.duration_ms) : "--:--"}</span>
+          </div>
+        </div>
+        <div className="player-controls" aria-label="再生コントロール（M2 で接続）">
+          <button type="button" className="control" disabled aria-label="前の曲">⏮</button>
+          <button type="button" className="control primary" disabled aria-label={playback?.is_playing ? "一時停止" : "再生"}>
+            {playback?.is_playing ? "❚❚" : "▶"}
+          </button>
+          <button type="button" className="control" disabled aria-label="次の曲">⏭</button>
+        </div>
+        {current?.why && <p className="why">「{current.why}」</p>}
+        {state.decision?.degraded && <p className="why muted">いつもの音楽を流しています</p>}
+      </section>
+
+      <section className="panel queue-panel" aria-labelledby="next-title">
+        <p className="eyebrow">For you</p>
+        <h2 id="next-title">次におすすめ</h2>
+        <ul className="queue">
+          {upNext.length === 0 && <li className="queue-empty">状態に合う音楽を準備しています</li>}
+          {upNext.map((r) => (
+            <li key={r.track_id}>
+              <div className="queue-art" aria-hidden="true">♫</div>
+              <div>
+                <strong>{r.title}</strong>
+                <span>{r.artist}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="queue-footer">選曲は現在の状態と走行環境に合わせて自動的に更新されます。</p>
+      </section>
+
+      <section className="feedback-strip" aria-label="選曲フィードバック">
+        <div>
+          <strong>この選曲はいかがですか？</strong>
+          <span>あなたの反応を、次の選曲に活かします。</span>
+        </div>
+        <div className="feedback-actions" title="フィードバックの送信は M2 で接続します">
+          <button type="button" disabled>心地よい</button>
+          <button type="button" disabled>別の曲へ</button>
+        </div>
+      </section>
+    </main>
+  );
+}

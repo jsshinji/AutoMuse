@@ -18,6 +18,11 @@ prompt-generation-app/
 │   │   ├── audio_vdb_builder/   音声ベクトルDBの構築
 │   │   └── settings_ui/         推薦サービスの .env 設定画面
 │   └── docs/        仕様、デプロイ、アーキテクチャ
+├── UI/              車載画面と展示会デモ（M1：プロトタイプ。文書は中国語）
+│   ├── web/         フロントエンド：車載画面、解説画面、オペレーター画面（React + Vite）
+│   ├── server/      集約サービス（BFF）：イベント配信、ライブ／リプレイ切り替え（FastAPI）
+│   ├── scenarios/   展示会用のリプレイシナリオ
+│   └── docs/        要件、アーキテクチャ、画面仕様、展示会モード、設計判断
 └── docs/            リポジトリ全体に関する記録
 ```
 
@@ -25,6 +30,7 @@ prompt-generation-app/
 |---|---|---|
 | [mimamori/](mimamori/docs/README.md) | 運転コンテキストを受け取り、音楽による介入の要否を判断し、推薦サービスから候補曲を取得して再生を実行し、効果を返します | [文書索引](mimamori/docs/README.md)、[操作ガイド](mimamori/docs/guides/operation_guide_jp.md) |
 | [recommender/](recommender/README.md) | コンテキストに応じて候補曲を返します：歌詞の意味検索、オプションの音声検索、個人化と効果によるリランキング | [README](recommender/README.md)、[文書索引](recommender/docs/README.md)、[デプロイ手順](recommender/docs/operations/deployment.ja.md) |
+| [UI/](UI/README.md) | 日常利用の車載画面と、展示会向けの解説画面・リプレイ。Gradio のモック画面とプレイヤーテスト画面を置き換える予定です（M1：リプレイで動作するプロトタイプ） | [README](UI/README.md)、[文書索引](UI/docs/README.md) |
 
 ## 2 つのサービスの関係
 
@@ -61,6 +67,7 @@ prompt-generation-app/
 3. 推薦サービス：`recommender\recommender_start.bat`（`18090`）。
 4. 制御サービス：`mimamori\backend\backend_start.bat`（`18080`）。
 5. 必要に応じて：モック画面 `mimamori\backend\mock_event_trigger_ui.bat`（`17860`）、tension bridge、設定画面。
+6. 車載画面・解説画面：`UI\server\server_start.bat`（`17870`）。初回は `UI\web` で `npm install` と `npm run build` が必要です（[UI/server の README](UI/server/README.md)）。他のサービスがなくても、リプレイで動作します。
 
 基本デモだけの場合、制御サービスは推薦サービスやデータベースに接続せずに単独で動作します（操作ガイド 第 2 節）。
 
@@ -74,6 +81,10 @@ uv run --extra dev pytest ..\test
 # 推薦サービス
 cd recommender
 uv run --extra dev pytest tests\unit
+
+# UI 集約サービス
+cd UI\server
+uv run --extra dev pytest
 ```
 
 ツールのテストはそれぞれのディレクトリで実行します。各ツールの説明を参照してください。

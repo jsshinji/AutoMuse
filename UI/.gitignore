@@ -1,0 +1,11 @@
+# 前端（web/）
+node_modules/
+dist/
+*.local
+.vite/
+
+# 聚合服务（server/），Python 通用项已在仓库根目录 .gitignore 中
+.venv/
+
+# 现场录制的回放场景默认不入库，只提交经过审阅的样例（见 scenarios/README.md）
+scenarios/recorded/

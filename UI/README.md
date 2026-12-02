@@ -1,0 +1,47 @@
+# UI — TAN 车载界面与展会演示
+
+TAN 系统面向用户的界面模块。它取代 Gradio 模拟触发界面（`mimamori/backend/tools/mock_event_trigger_ui.py`）和播放器测试页（`/poc/music/player/test`），承担两种用途：
+
+- **日常使用**：驾驶员或操作员看的车载屏，安静、一眼可读，只在需要时提示；
+- **展会介绍**：车载屏 + 讲解大屏，在 1–3 分钟内讲清“感知 → 判断 → 推荐 → 播放 → 验证”的闭环；网络、Spotify 或传感器不可用时切换到回放模式，保证演示可以完成。
+
+采用的方案是“双屏（车载屏 + 讲解屏）叠加回放驱动的展会模式”，决策记录见 [ADR 0001](docs/decisions/0001-dual-screen-with-replay.md)。
+
+> 状态（2026-12-02）：**M1 骨架与原型**。BFF 和三个画面已能用回放场景完整运行；接真实服务的播放、反馈、预设触发在 M2。见[路线图](docs/05-roadmap.md)。
+
+快速试用（不需要其他服务）：
+
+```powershell
+cd UI\web; npm install; npm run build
+cd ..\server; uv sync; uv run python -m tan_ui
+```
+
+打开 `http://127.0.0.1:17870/operator`，选择场景并点“リプレイ開始”，再在其他窗口打开 `/cockpit` 和 `/explainer`。
+
+## 目录
+
+```text
+UI/
+├── docs/        需求、架构、画面规格、展会模式、路线图、设计决策、同类产品调研
+├── web/         前端单页应用：车载屏、讲解屏、操作员控制台（React + Vite）
+├── server/      聚合服务（BFF）：统一事件流、实时/回放切换（FastAPI，uv 项目）
+└── scenarios/   展会回放用的场景文件
+```
+
+## 与其他模块的关系
+
+```text
+TAN_tension (18081) ─┐
+                     ├─HTTP 轮询─► UI/server (17870) ─SSE─► UI/web（浏览器：车载屏 / 讲解屏 / 控制台）
+mimamori   (18080) ──┘                 │                         │
+     ▲                                 │ 操作代理                 │ Spotify Web Playback SDK
+     └─────────────────────────────────┘                         ▼
+                                                              Spotify
+```
+
+- 与 `mimamori/`、`recommender/` 一样，本模块是独立项目，只通过 HTTP 与其他服务通信，不导入它们的代码，不直接访问它们的数据库。
+- 推荐服务（recommender）不由 UI 直接调用，推荐结果经由 mimamori 的接口获取。
+
+## 文档
+
+从 [docs/README.md](docs/README.md) 开始阅读。
