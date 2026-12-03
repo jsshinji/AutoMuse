@@ -20,6 +20,9 @@
       "track_id": "spotify:track:001",
       "title": "Evening Drive",
       "artist": "artist_a",
+      "album": "Night Roads",
+      "image_url": "https://i.scdn.co/image/example-cover-001",
+      "external_url": "https://open.spotify.com/track/001",
       "why": "low tempo and familiar style"
     }
   ],

@@ -124,6 +124,24 @@
             "type": "string",
             "minLength": 1
           },
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "why": {
             "type": "string",
             "minLength": 1
@@ -152,10 +170,16 @@
           "type": "boolean"
         },
         "device_id": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "track_id": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false
@@ -165,7 +189,10 @@
       "default": false
     },
     "trace": {
-      "type": "object",
+      "type": [
+        "object",
+        "null"
+      ],
       "properties": {
         "rule_hits": {
           "type": "array",
@@ -194,7 +221,10 @@
                 ]
               },
               "latency_ms": {
-                "type": "integer",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 0
               }
             },

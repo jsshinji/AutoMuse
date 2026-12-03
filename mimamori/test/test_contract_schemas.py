@@ -17,6 +17,15 @@ from app.schemas.request_models import (
     MusicObservationIngestRequest,
     MusicPlaybackExecuteRequest,
 )
+from app.schemas.response_models import (
+    Decision,
+    MusicDecisionResponse,
+    MusicStrategy,
+    PlaybackAction,
+    Recommendation,
+    ToolCallTrace,
+    Trace,
+)
 
 _CONTRACTS = Path(__file__).resolve().parents[1] / "docs" / "contracts"
 _EXAMPLES = _CONTRACTS / "examples"
@@ -74,6 +83,112 @@ def test_examples_match_schema(schema_file: str, example_file: str, should_pass:
     else:
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(instance=instance, schema=schema)
+
+
+# --- Real model dumps against the JSON Schema (requires jsonschema) ---------
+#
+# The example files are hand-written, so they cannot catch drift between the
+# schema and the Pydantic model. These cases build real responses and validate
+# what the API would actually serialise (``model_dump(mode="json")``, which is
+# what FastAPI emits for ``response_model=MusicDecisionResponse``). A field
+# added to the model but not the schema fails here, because every object in the
+# schema sets ``additionalProperties: false``.
+
+
+def _decision_response_every_optional_filled() -> MusicDecisionResponse:
+    return MusicDecisionResponse(
+        context_id="ctx-contract-full",
+        decision=Decision(
+            target_effect="calm_down",
+            reason=["stress score is elevated"],
+            confidence=0.84,
+        ),
+        music_strategy=MusicStrategy(
+            tempo_bpm_range=(60, 85),
+            energy_level="low",
+            valence="positive",
+            genre_bias=["jazz"],
+            avoid=["hard_metal"],
+        ),
+        recommendations=[
+            Recommendation(
+                track_id="spotify:track:001",
+                title="Evening Drive",
+                artist="artist_a",
+                album="Night Roads",
+                image_url="https://i.scdn.co/image/example-cover-001",
+                external_url="https://open.spotify.com/track/001",
+                why="low tempo and familiar style",
+            )
+        ],
+        playback_action=PlaybackAction(
+            action="play",
+            autoplay=True,
+            device_id="device_01",
+            track_id="spotify:track:001",
+        ),
+        degraded=True,
+        trace=Trace(
+            rule_hits=["stress_high"],
+            tool_calls=[ToolCallTrace(name="recommender.rerank", status="ok", latency_ms=220)],
+        ),
+    )
+
+
+def _decision_response_optionals_left_unset() -> MusicDecisionResponse:
+    """Optional fields at their defaults: they serialise as ``null``, not absent."""
+    return MusicDecisionResponse(
+        context_id="ctx-contract-min",
+        decision=Decision(target_effect="refresh_up", reason=["fallback"], confidence=0.5),
+        music_strategy=MusicStrategy(
+            tempo_bpm_range=(90, 120), energy_level="medium", valence="neutral"
+        ),
+        recommendations=[
+            Recommendation(
+                track_id="spotify:track:002",
+                title="Morning Lane",
+                artist="artist_b",
+                why="upbeat",
+            )
+        ],
+        playback_action=PlaybackAction(action="none", autoplay=False),
+        trace=Trace(tool_calls=[ToolCallTrace(name="recommender.rerank", status="error")]),
+    )
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        _decision_response_every_optional_filled,
+        _decision_response_optionals_left_unset,
+        lambda: _decision_response_optionals_left_unset().model_copy(update={"trace": None}),
+    ],
+    ids=["every_optional_filled", "optionals_left_unset", "trace_null"],
+)
+def test_decision_response_model_dump_matches_schema(build) -> None:
+    jsonschema = pytest.importorskip("jsonschema")
+
+    schema = _load(_CONTRACTS / "music_decision_response.schema.json")
+    instance = build().model_dump(mode="json")
+
+    jsonschema.validate(instance=instance, schema=schema)
+
+
+def test_decision_response_full_dump_sets_every_field() -> None:
+    """Guard the builder above: if the model grows a field, fill it there too."""
+
+    def unset(model, path: str) -> list[str]:
+        missing = [f"{path}.{name}" for name in type(model).model_fields
+                   if getattr(model, name) is None]
+        for name in type(model).model_fields:
+            value = getattr(model, name)
+            values = value if isinstance(value, list) else [value]
+            for item in values:
+                if hasattr(type(item), "model_fields"):
+                    missing += unset(item, f"{path}.{name}")
+        return missing
+
+    assert unset(_decision_response_every_optional_filled(), "response") == []
 
 
 # --- Pydantic <-> example conformance (no external dependency) --------------
