@@ -222,6 +222,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **`music_decision_response.schema.json` rejected real decision responses.**
+  The contract had drifted from `MusicDecisionResponse`, so actual
+  `POST /poc/music/decision` and `GET /poc/music/decision/latest` bodies failed
+  it. Every recommendation object is closed (`additionalProperties: false`) but
+  lacked the optional `album`, `image_url` and `external_url`, so any response
+  with a cover image was invalid. Fields the model types as `X | None` were
+  typed as non-nullable, although FastAPI serialises them as `null`:
+  `playback_action.device_id` (null in every response today),
+  `playback_action.track_id` (null when there are no candidates), `trace` and
+  `trace.tool_calls[].latency_ms`. All of these are now `string`/`integer`/`object`
+  or `null`. The Pydantic models and API behaviour are unchanged; the valid example
+  now carries the cover fields. `test/test_contract_schemas.py` used to validate
+  only the hand-written example; it now also validates real
+  `model_dump(mode="json")` output (every optional filled, optionals left unset,
+  `trace` null), so the next drift fails a test. Run it with the `dev` extra —
+  without `jsonschema` the schema tests are skipped, not failed.
+
 - **`prev_track_id` could point at a session's own track.** The session tracker
   recorded the currently playing track as "last seen" before deciding whether to
   open a session, so the first observed playback got itself as its predecessor
