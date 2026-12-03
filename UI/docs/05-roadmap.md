@@ -98,5 +98,5 @@ M1 中有意未做、留给后续阶段的：车载屏的播放控制和反馈�
 
 - **真实系统的选曲理由原来以英文显示**：recommender 的 `why`（如 `lyrics semantic match; you like this artist`）原样出现在车载屏和讲解屏上。回放场景和模拟上游用的是日文，M1–M4 一直没有发现。M5 在 `copy.ts` 增加 `whyLabel`，按封闭的对照表翻译（检索 3 句 × 个人化后缀 4 种），表外的英文不显示。
 - **BFF 的 `.env` 固定为 `UI/server/.env`**：以前相对于启动目录，从其他目录启动时可能读到别的服务的 `.env`。
-- **mimamori 的契约 schema 与模型不一致**（未修正，属于 mimamori）：`music_decision_response.schema.json` 的推荐项不允许 `album`、`image_url`、`external_url`，带封面的真实响应不能通过校验。
+- **mimamori 的契约 schema 与模型不一致**：`music_decision_response.schema.json` 的推荐项不允许 `album`、`image_url`、`external_url`，带封面的真实响应不能通过校验。已在 mimamori 中修正（`e821b28`，同时把模型中可为空的字段改为 nullable，并增加契约测试 `mimamori/test/test_contract_schemas.py`）。
 - 模拟上游和手工场景中的 `rule_hits`（`strategy:hybrid`、`candidate_source:lyrics`、`candidate_source:recommender`）不是真实系统会产生的值。画面目前不显示 `rule_hits`，暂不影响展示。

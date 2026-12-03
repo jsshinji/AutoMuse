@@ -44,7 +44,7 @@ mimamori   (18080) ──┘                 │                         │
 
 ## 文档
 
-从 [docs/README.md](docs/README.md) 开始阅读。
+从 [docs/README.md](docs/README.md) 开始阅读。接手开发时先看 [HANDOFF.md](HANDOFF.md)（现状、已验证范围、剩余工作）。
 
 ## 启动（展会与日常）
 
