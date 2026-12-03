@@ -6,14 +6,18 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# UI/server/src/tan_ui/settings.py -> UI/
-_UI_ROOT = Path(__file__).resolve().parents[3]
+# UI/server/src/tan_ui/settings.py -> UI/server/ and UI/
+_SERVER_ROOT = Path(__file__).resolve().parents[2]
+_UI_ROOT = _SERVER_ROOT.parent
 
 
 class Settings(BaseSettings):
     """Runtime settings. Every key can be overridden with a ``UI_`` env var or ``.env``."""
 
-    model_config = SettingsConfigDict(env_prefix="UI_", env_file=".env", extra="ignore")
+    # UI/server/.env wherever the process starts, never another service's .env.
+    model_config = SettingsConfigDict(
+        env_prefix="UI_", env_file=_SERVER_ROOT / ".env", extra="ignore"
+    )
 
     host: str = "127.0.0.1"
     port: int = 17870

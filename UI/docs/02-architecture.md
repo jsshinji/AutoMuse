@@ -146,7 +146,7 @@ M2 的操作接口只在实时模式下有效，回放时返回 409（`replay_mo
 | 编号 | 接口 | 用途 | 现状 | 优先级 |
 |---|---|---|---|---|
 | A-1 | `GET /poc/music/decision/latest`（可带 `context_id`） | 由 tension bridge 触发的推荐，也能在讲解屏显示判断理由、规则命中、音乐策略 | **已实现（2026-12-02）**：返回保存的 `MusicDecisionResponse` 全体，查找顺序与 `/player/latest-recommendations` 相同（数据库优先，内存中的最新一件作后备），无记录时 404。测试 `mimamori/test/test_decision_latest_api.py` | MVP |
-| A-2 | 推荐项增加检索来源（歌词 / 音频）和重排前后的名次 | 讲解屏 E-8 | `Recommendation` 模型没有这些字段；recommender 侧的检索快照中有相关信息，需要先确认契约 | 后续 |
+| A-2 | 推荐项增加检索来源（歌词 / 音频）和重排前后的名次 | 讲解屏 E-8 | **M5 决定暂不扩展**（[ADR 0005](decisions/0005-recommendation-provenance.md)）：来源已包含在 recommender 的 `why` 中，前端翻译后显示；重排前的名次在任何地方都没有计算，不做 | 不做 |
 
 接口契约模型在 mimamori 和 recommender 中各有一份（见仓库根目录 README），A-2 若涉及 recommender 的响应，两边都要改。
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { ApiError, playerCommand, sendFeedback } from "../api";
-import { INTERVENTION_LINE, LEVEL_LABEL, MODE, STATUS_LABEL, formatMs } from "../copy";
+import { INTERVENTION_LINE, LEVEL_LABEL, MODE, STATUS_LABEL, formatMs, whyLabel } from "../copy";
 import { Orb } from "../components/Orb";
 import type { UiState } from "../types";
 import { useSpotifyPlayer, type SpotifyPlayer } from "../useSpotifyPlayer";
@@ -186,7 +186,7 @@ export function Cockpit({ state, clockMs }: { state: UiState; clockMs: number })
           </button>
         </div>
         {notice && <p className="player-notice" role="status">{notice}</p>}
-        {current?.why && <p className="why">「{current.why}」</p>}
+        {whyLabel(current?.why) && <p className="why">「{whyLabel(current?.why)}」</p>}
         {state.decision?.degraded && <p className="why muted">いつもの音楽を流しています</p>}
       </section>
 

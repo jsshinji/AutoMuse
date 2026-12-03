@@ -22,6 +22,9 @@
 | [0001](decisions/0001-dual-screen-with-replay.md) | 双屏界面叠加回放驱动的展会模式 | accepted |
 | [0002](decisions/0002-bff-aggregation.md) | 新增独立的聚合服务（BFF），不改动 mimamori 的接口 | accepted |
 | [0003](decisions/0003-frontend-stack.md) | 前端采用 React + Vite + TypeScript | accepted |
+| [0004](decisions/0004-keep-settings-ui-separate.md) | 两个设置界面不并入操作员控制台 | accepted |
+| [0005](decisions/0005-recommendation-provenance.md) | 推荐来源用现有的 why 显示，暂不扩展接口（A-2） | accepted |
+| [0006](decisions/0006-japanese-only.md) | 第一阶段画面只用日文，不引入国际化框架 | accepted |
 
 新的决策复制 [0000-template.md](decisions/0000-template.md) 编写。
 

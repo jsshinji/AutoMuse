@@ -109,6 +109,36 @@ export const LIVE_CAPTION: Record<string, string> = {
   done: "目標の状態に近づきました",
 };
 
+// The recommender's per-track "why" is engineering English from a closed set:
+// one retrieval phrase (retrieval.py) and at most one personalisation suffix
+// after "; " (reranker.py _explain). Viewers get these instead (ADR 0005).
+const WHY_BASE: Record<string, string> = {
+  "lyrics semantic match": "歌詞の内容が、目指す状態に合う曲",
+  "audio semantic match": "音の雰囲気が、目指す状態に合う曲",
+  "weighted lyrics/audio semantic fusion": "歌詞と音の雰囲気の両方が、目指す状態に合う曲",
+};
+const WHY_SUFFIX: Record<string, string> = {
+  "this one measurably helped you before": "以前この曲で効果が見られました",
+  "similar tracks helped you before": "似た曲で以前効果が見られました",
+  "you've liked this track before": "以前も好まれた曲です",
+  "you like this artist": "よく聴くアーティストの曲です",
+};
+const HAS_JAPANESE = /[\u3040-\u30ff\u4e00-\u9fff]/;
+
+/** Viewer text for a recommendation's why, or null when it is not for viewers. */
+export function whyLabel(why: string | null | undefined): string | null {
+  if (!why) return null;
+  const [base, ...rest] = why.split("; ");
+  const head = WHY_BASE[base];
+  if (head) {
+    const tail = rest.map((part) => WHY_SUFFIX[part]).filter((part): part is string => !!part);
+    return [head, ...tail].join("。");
+  }
+  // Already written for people (scenario files, future Japanese texts): keep it.
+  // Unknown engineering English is internal (03-screens §3) and stays hidden.
+  return HAS_JAPANESE.test(why) ? why : null;
+}
+
 // Explainer, under the caption, while the attract loop runs (03-screens §5; wording TBD).
 export const ATTRACT_NOTE = "デモ映像です。運転席に座ると、あなたの状態で動きます。";
 

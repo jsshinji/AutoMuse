@@ -439,3 +439,9 @@ async def test_a_seated_driver_keeps_the_loop_away(scenarios_dir: Path) -> None:
     finally:
         await manager.stop()
         await demo.stop()
+
+
+def test_env_file_is_the_servers_own() -> None:
+    env_file = Path(Settings.model_config["env_file"])
+    assert env_file.name == ".env" and env_file.parent.name == "server"
+    assert (env_file.parent / "src" / "tan_ui" / "settings.py").is_file()

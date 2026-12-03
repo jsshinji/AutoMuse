@@ -5,6 +5,7 @@ import {
   EVENT_LABEL,
   ATTRACT_NOTE,
   LIVE_CAPTION,
+  whyLabel,
   MODE,
   REFERENCE_BAND,
   STATUS_LABEL,
@@ -91,7 +92,7 @@ export function Explainer({ state, clockMs }: { state: UiState; clockMs: number 
                     <span>{r.artist}</span>
                     {r.track_id === playing && <em className="now-chip">再生中</em>}
                   </div>
-                  <p>{r.why}</p>
+                  {whyLabel(r.why) && <p>{whyLabel(r.why)}</p>}
                 </li>
               ))}
             </ol>

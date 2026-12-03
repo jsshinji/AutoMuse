@@ -96,7 +96,7 @@
 | 区域 | 内容 | 数据 |
 |---|---|---|
 | 状态 | 光球、状态文案、当前模式、介入进度的一句话说明 | `tension.snapshot`、`decision.created`、`intervention.updated` |
-| 正在播放 | 封面、曲名、艺人、进度、控制、一句选曲理由 | `playback.state`；理由取当前曲目在推荐列表中的 `why` |
+| 正在播放 | 封面、曲名、艺人、进度、控制、一句选曲理由 | `playback.state`；理由取当前曲目在推荐列表中的 `why`，经 `whyLabel` 翻成日文（见下文 §3） |
 | 下一首 | 推荐列表中尚未播放的曲目 | `decision.created.recommendations` |
 | 反馈 | 两个按钮 | `POST /ui/feedback` |
 
@@ -148,7 +148,7 @@
 | 顶部流程条 | 五个阶段，当前阶段高亮 | `demo.stage` |
 | ① 感知 | AU、RRI、Fusion 等级条；测量质量；测量状态 | `tension.snapshot` |
 | ② 判断 | 规则命中、目标效果、判断理由、音乐策略 | `decision.created` |
-| ③ 推荐 | 候选曲与各自理由；正在播放的一首高亮 | `decision.created`、`playback.state` |
+| ③ 推荐 | 候选曲与各自理由；正在播放的一首高亮 | `decision.created`、`playback.state`。理由是 recommender 的 `why`：检索来源（歌词 / 音 / 两者）加可选的个人化原因，前端按封闭的对照表翻成日文（`copy.ts` 的 `whyLabel`，[ADR 0005](decisions/0005-recommendation-provenance.md)）；表外的英文不显示 |
 | ⑤ 验证 | Fusion 曲线、目标区间色带、介入开始与切歌标记、剩余时间、第几次尝试 | BFF 累积的 Fusion 序列、`intervention.updated`、`intervention.transition` |
 
 流程条下方是一行字幕，显示当前阶段的说明。回放时来自场景 `marker` 的 `caption`；实时时，以及标记没有 `caption` 时（录制的场景），按当前阶段显示固定的说明（`web/src/copy.ts` 的 `LIVE_CAPTION`）。待机循环中，字幕下方另加一行“デモ映像です。運転席に座ると、あなたの状態で動きます。”（`ATTRACT_NOTE`）。
@@ -167,7 +167,7 @@
 - 数值显示一位小数为限，不显示内部 ID。
 - 观察窗口很长（首次评估 90 秒，总预算最长 900 秒），实时演示时验证段会持续数分钟；剧本如何处理见 [04 展会模式](04-demo-mode.md)。
 
-**后续**：推荐来源（歌词 / 音频）与重排变化（需要接口 A-2）、观众摄像头画面（[Q-2](01-requirements.md#6-待确认事项)）。
+**后续**：观众摄像头画面（[Q-2](01-requirements.md#6-待确认事项)）。推荐来源已通过 `why` 显示；重排前后的名次变化不做（[ADR 0005](decisions/0005-recommendation-provenance.md)）。
 
 ## 4. 操作员控制台 operator
 
