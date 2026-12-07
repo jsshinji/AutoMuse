@@ -44,3 +44,10 @@
 - 原仓库中误入版本管理的 Word 锁文件 `docs/specifications/~$N_recommender_software_spec_ja_v1.0.docx` 没有带过来。
 - 没有 CI 配置；原仓库也没有。
 - 原仓库的处置（加迁移说明、归档）尚未进行。
+
+## 后续：改名为 AutoMuse
+
+- **日期**：2026-12-08
+- 本仓库由 `prompt-generation-app` 改名为 `AutoMuse`，远程仓库为 `github.com/jsshinji/AutoMuse`。
+- 已改为新名称的文档：根 `README.md`、`recommender/README.md`、`mimamori/docs/README.md`、`recommender/docs/README.md`、`recommender/docs/operations/deployment.ja.md`（部署目录示例为 `C:\deploy\AutoMuse\recommender`）、`recommender/tool/audio_vdb_builder/docs/tutorial.md`、`tutorial.ja.md`（示例路径为 `C:\AutoMuse\recommender\...`）。两个 `CHANGELOG.md` 各加一条改名记录。
+- 上文“导入时的改动”一节记录的是当时的路径，保持原样。

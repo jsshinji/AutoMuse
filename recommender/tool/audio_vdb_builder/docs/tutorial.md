@@ -1,15 +1,15 @@
 # 使用说明：从本地音频到可用的音频向量库
 
-适用于已建好 `TAN_recommender` 主库（及歌词向量库）的环境：客户准备 WAV / MP3，将每个文件对应到主库中的曲目后建库。曲名、歌手等曲目信息从主库读取，不需要手工填写。所有命令在 Windows **PowerShell** 中执行；本工具位于 mono 仓库 `prompt-generation-app` 的 `recommender\tool\audio_vdb_builder` 目录；文中的“仓库根目录”指推荐服务目录 `recommender\`；除特别说明外，工作目录均为该目录（包含本工具 `pyproject.toml` 的目录）。第 8、9 步改在仓库根目录执行，届时会说明。
+适用于已建好 `TAN_recommender` 主库（及歌词向量库）的环境：客户准备 WAV / MP3，将每个文件对应到主库中的曲目后建库。曲名、歌手等曲目信息从主库读取，不需要手工填写。所有命令在 Windows **PowerShell** 中执行；本工具位于 mono 仓库 `AutoMuse` 的 `recommender\tool\audio_vdb_builder` 目录；文中的“仓库根目录”指推荐服务目录 `recommender\`；除特别说明外，工作目录均为该目录（包含本工具 `pyproject.toml` 的目录）。第 8、9 步改在仓库根目录执行，届时会说明。
 
 流程：**准备环境 → 配置 → 放置音频 → 对应曲目 → 生成 manifest → 构建 → 查询服务 → 验收**。
 
 ## 1. 准备环境
 
-打开 PowerShell，进入本工具目录，例如仓库位于 `C:\prompt-generation-app` 时：
+打开 PowerShell，进入本工具目录，例如仓库位于 `C:\AutoMuse` 时：
 
 ```powershell
-cd C:\prompt-generation-app\recommender\tool\audio_vdb_builder
+cd C:\AutoMuse\recommender\tool\audio_vdb_builder
 uv --version
 ```
 
@@ -222,7 +222,7 @@ uv run --extra text-eval --extra audio python scripts/build_index.py --resume --
 查询服务是推荐服务的一部分（`src/tan_recommender/clap_service`），在**仓库根目录**启动，使用根目录的运行环境。另开 PowerShell，启动并保持该窗口运行：
 
 ```powershell
-cd C:\prompt-generation-app\recommender
+cd C:\AutoMuse\recommender
 uv run --extra clap python scripts/serve_clap_embeddings.py
 ```
 

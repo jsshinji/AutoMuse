@@ -10,12 +10,12 @@ Windows 上の単一マシンにデプロイする構成を採用します。Pos
 
 1. Docker Desktop をインストールし、必要な仮想化機能と WSL 2 環境を有効にします。Docker Desktop を起動し、Linux コンテナを使用します。
 2. `uv` をインストールして PowerShell を開き直し、`uv` が `PATH` に登録されていることを確認します。
-3. 納品パッケージをデプロイ先ディレクトリ（例：`C:\deploy\prompt-generation-app`）にすべて展開します。推薦サービスはその中の `recommender\` ディレクトリにあります。設定ファイル、マイグレーションファイル、`uv.lock`、および `tool/lyric_vdb_builder/` ディレクトリ全体を保持してください。音声検索（第 11 節）を使う場合は、`tool/audio_vdb_builder/` ディレクトリも保持してください。
+3. 納品パッケージをデプロイ先ディレクトリ（例：`C:\deploy\AutoMuse`）にすべて展開します。推薦サービスはその中の `recommender\` ディレクトリにあります。設定ファイル、マイグレーションファイル、`uv.lock`、および `tool/lyric_vdb_builder/` ディレクトリ全体を保持してください。音声検索（第 11 節）を使う場合は、`tool/audio_vdb_builder/` ディレクトリも保持してください。
 
 PowerShell でデプロイ先ディレクトリに移動し、必要なツールが利用できることを確認します。
 
 ```powershell
-Set-Location C:\deploy\prompt-generation-app\recommender
+Set-Location C:\deploy\AutoMuse\recommender
 docker version
 docker compose version
 uv --version
@@ -52,7 +52,7 @@ uv python install 3.12
 
 デプロイ前に、選択したポートが使用可能であることを確認します。ポートを変更する場合は、Compose のホスト側ポート、2 つの `.env` の接続先、および対応する起動コマンドを合わせて変更してください。Spotify コールバックに関係する場合は、アプリに登録したコールバック URL も更新します。
 
-本書の「リポジトリのルート」「ルート」は、推薦サービスのディレクトリ `recommender\`（モノレポ `prompt-generation-app` のサブディレクトリ。旧 `TAN_recommender` リポジトリのルート）を指します。以下のコマンドは、特に指定がなければこのディレクトリで実行します。構築ツールのディレクトリに移動する場合は、`Push-Location` と `Pop-Location` で明示します。
+本書の「リポジトリのルート」「ルート」は、推薦サービスのディレクトリ `recommender\`（モノレポ `AutoMuse` のサブディレクトリ。旧 `TAN_recommender` リポジトリのルート）を指します。以下のコマンドは、特に指定がなければこのディレクトリで実行します。構築ツールのディレクトリに移動する場合は、`Push-Location` と `Pop-Location` で明示します。
 
 ## 2. プロジェクトの依存パッケージのインストール
 

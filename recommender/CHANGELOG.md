@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   in the code depends on the location. Docs keep calling this directory the repo root;
   paths that pointed at the sibling `../TAN_mimamori` checkout now point at
   `../mimamori/`.
+- **The monorepo is renamed `AutoMuse`** (formerly `prompt-generation-app`, 2026-12-08;
+  remote `github.com/jsshinji/AutoMuse`). Docs and example paths, including the deployment
+  directory `C:\deploy\AutoMuse` and the audio tutorial's `C:\AutoMuse`, use the new name.
 
 ### Added
 

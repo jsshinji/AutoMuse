@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `TAN_mimamori@4219f01`, 2026-11-13; history stays in the old repository). Nothing in
   the code depends on the location. The recommender service is now the sibling
   directory `../recommender/`.
+- **The monorepo is renamed `AutoMuse`** (formerly `prompt-generation-app`, 2026-12-08;
+  remote `github.com/jsshinji/AutoMuse`). Docs and example paths use the new name.
 
 ### Changed
 

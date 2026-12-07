@@ -1,15 +1,15 @@
 # 使用手順書：ローカル音声から利用可能な音声ベクトルDBまで
 
-本書は、`TAN_recommender` のメインDB（および歌詞ベクトルDB）が構築済みの環境を対象とします。お客様が WAV / MP3 を用意し、各ファイルをメインDBの楽曲に対応付けてから構築します。曲名・アーティストなどの楽曲情報はメインDBから読み取るため、手入力は不要です。コマンドはすべて Windows の **PowerShell** で実行します。本ツールはモノレポ `prompt-generation-app` の `recommender\tool\audio_vdb_builder` ディレクトリにあります。本書の「リポジトリのルート」は推薦サービスのディレクトリ `recommender\` を指します。特に記載がない限り、作業ディレクトリはこのディレクトリ（本ツールの `pyproject.toml` があるディレクトリ）です。手順 8 と 9 はリポジトリのルートで実行します（該当箇所で説明します）。
+本書は、`TAN_recommender` のメインDB（および歌詞ベクトルDB）が構築済みの環境を対象とします。お客様が WAV / MP3 を用意し、各ファイルをメインDBの楽曲に対応付けてから構築します。曲名・アーティストなどの楽曲情報はメインDBから読み取るため、手入力は不要です。コマンドはすべて Windows の **PowerShell** で実行します。本ツールはモノレポ `AutoMuse` の `recommender\tool\audio_vdb_builder` ディレクトリにあります。本書の「リポジトリのルート」は推薦サービスのディレクトリ `recommender\` を指します。特に記載がない限り、作業ディレクトリはこのディレクトリ（本ツールの `pyproject.toml` があるディレクトリ）です。手順 8 と 9 はリポジトリのルートで実行します（該当箇所で説明します）。
 
 流れ：**環境準備 → 設定 → 音声の配置 → 楽曲の対応付け → manifest の生成 → 構築 → クエリサービス → 受入確認**
 
 ## 1. 環境を準備する
 
-PowerShell を開いて本ツールのディレクトリに移動します。リポジトリが `C:\prompt-generation-app` にある場合の例：
+PowerShell を開いて本ツールのディレクトリに移動します。リポジトリが `C:\AutoMuse` にある場合の例：
 
 ```powershell
-cd C:\prompt-generation-app\recommender\tool\audio_vdb_builder
+cd C:\AutoMuse\recommender\tool\audio_vdb_builder
 uv --version
 ```
 
@@ -222,7 +222,7 @@ uv run --extra text-eval --extra audio python scripts/build_index.py --resume --
 クエリサービスは推薦サービスの一部（`src/tan_recommender/clap_service`）で、**リポジトリのルート**で、ルートの実行環境を使って起動します。別の PowerShell を開いてサービスを起動します。このウィンドウは開いたままにしてください。
 
 ```powershell
-cd C:\prompt-generation-app\recommender
+cd C:\AutoMuse\recommender
 uv run --extra clap python scripts/serve_clap_embeddings.py
 ```
 
