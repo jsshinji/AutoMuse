@@ -2,7 +2,7 @@
 
 Standalone FastAPI recommender service for TAN.
 
-> This project lives in the `recommender/` directory of the `prompt-generation-app`
+> This project lives in the `recommender/` directory of the `AutoMuse`
 > monorepo (formerly the `TAN_recommender` repository). In the docs of this project,
 > "repo root" / "仓库根目录" / "リポジトリのルート" means this directory, and commands
 > are run from here. The control service is in [`../mimamori/`](../mimamori/docs/README.md);

@@ -1,11 +1,11 @@
-# prompt-generation-app
+# AutoMuse
 
 TAN 車載コンテキスト音楽推薦・見守りシステムのソースコードと文書です。本リポジトリはモノレポで、独立して動作する 2 つのサービスとそのツールを含みます。
 
 ## 構成
 
 ```text
-prompt-generation-app/
+AutoMuse/
 ├── mimamori/        制御サービス（旧 TAN_mimamori リポジトリ）
 │   ├── backend/     FastAPI サービスとツール：判断、再生、フィードバック、再生観測、継続介入
 │   ├── test/        テスト

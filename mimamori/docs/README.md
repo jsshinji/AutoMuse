@@ -32,7 +32,7 @@
 
 ## 文書を読むときの約束
 
-- 本プロジェクトはモノレポ `prompt-generation-app` の `mimamori/` ディレクトリにあります。文中の「リポジトリのルート」「本リポジトリ」はこのディレクトリを指します。
+- 本プロジェクトはモノレポ `AutoMuse` の `mimamori/` ディレクトリにあります。文中の「リポジトリのルート」「本リポジトリ」はこのディレクトリを指します。
 - `TAN_mimamori/...`、`TAN_recommender/...` 形式のパスは、それぞれ `mimamori/...`、`recommender/...` に対応します。
 - 設定項目は `backend/app/infra/settings.py` と `backend/.env.example`、API のルートは `backend/app/api/` を正とします。完全な API は起動中のサービスの `/openapi.json` で確認できます。
 - 各文書の冒頭に確認日と基準コードを記載しています。「コード実装済み」「工学的な受け入れ合格」「実走行での有効性の検証」は別の事項として記載しています。
