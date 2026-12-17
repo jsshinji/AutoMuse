@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="description" content="AutoMuse 配置管理设计提案。说明 mimamori 和 recommender 的配置现状、运行模式、交付方案、校验与迁移步骤。">
+<title>AutoMuse 配置管理设计提案 · mimamori &amp; recommender</title>
+<style>
+:root{
+  --paper:#faf9f5;--rail:#efeee7;--ink:#1a2c28;--muted:#53665f;--faint:#68736d;--line:#d9ded6;
+  --green:#15483c;--pine:#103c33;--jade:#227358;--mint:#e5f0e9;--lime:#d2ea71;
+  --amber:#93481d;--cream:#fff1df;--white:#fff;--code:#18362f;
+  --sans:"Noto Sans SC","Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans","Yu Gothic UI",sans-serif;
+  --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.8 var(--sans);overflow-wrap:anywhere}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #b6691f;outline-offset:4px}
+a{color:var(--green);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{text-decoration-color:var(--jade)}
+h1,h2,h3,p,figure,ul,ol,pre,dl{margin:0}
+h1,h2,h3{line-height:1.35;text-wrap:balance}
+p+p{margin-top:10px}
+h2{font-size:clamp(24px,2.3vw,31px);letter-spacing:-.03em;color:var(--pine)}
+h3{font-size:18px;margin:28px 0 10px;color:var(--pine)}
+strong,b{font-weight:700}
+code,pre,.mono{font-family:var(--mono);font-variant-ligatures:none}
+code{font-size:.9em;padding:.12em .32em;border-radius:4px;background:#e9eee7;color:#225344;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--code);color:#f2f6eb;font:14px/1.64 var(--mono);padding:17px 21px;border-radius:12px;margin:12px 0}
+pre code{font-size:inherit;padding:0;background:none;color:inherit}
+pre em{color:var(--lime);font-style:normal}
+pre i{color:#adcebf;font-style:normal}
+[hidden]{display:none!important}
+::selection{background:#d6ea80;color:var(--pine)}
+.skip{position:absolute;top:-100px;left:16px;z-index:10;background:white;padding:8px 12px}
+.skip:focus{top:12px}
+.frame{display:grid;grid-template-columns:258px minmax(0,1fr);max-width:1390px;margin:auto}
+aside{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;overflow-y:auto;background:var(--rail);border-right:1px solid var(--line);padding:34px 20px 28px;display:flex;flex-direction:column;gap:30px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;padding-left:7px}
+.brand svg{width:42px;height:42px}
+.brand b{font:700 22px/1.2 Arial,sans-serif;letter-spacing:-.65px}
+.brand small{display:block;font-size:11px;color:var(--muted);letter-spacing:.13em;margin-top:2px}
+.navtitle,.overline{font-size:11px;text-transform:uppercase;font-weight:700;letter-spacing:.12em;color:var(--muted)}
+.navtitle{margin:0 0 10px 12px}
+nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;text-decoration:none;border-radius:9px;font-size:14px;color:#354b42;margin:3px 0}
+nav a span{font:12px var(--mono);color:var(--faint)}
+nav a:hover{background:#e1e5db}
+nav a[aria-current]{background:var(--green);color:#fff;font-weight:700}
+nav a[aria-current] span{color:var(--lime)}
+.side-end{margin-top:auto;padding:14px 7px 0;border-top:1px solid #d0d5ca}
+.side-end p{font-size:12px;color:var(--muted);line-height:1.7}
+.print{margin-top:15px;background:transparent;border:1px solid #bac8bc;color:var(--green);border-radius:9px;padding:9px 14px;display:flex;justify-content:center;align-items:center;gap:9px;width:100%;font-size:13px;font-weight:600}
+.print:hover{background:#fff}
+.print svg{width:16px;height:16px}
+#progress{position:fixed;inset:0 auto auto 0;height:3px;width:100%;background:#83aa60;transform-origin:left;transform:scaleX(0);z-index:4}
+main{min-width:0;padding:38px clamp(32px,5vw,80px) 50px}
+.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:24px;padding:36px 40px 32px;color:white;background:var(--pine)}
+.hero .overline{display:flex;align-items:center;gap:12px;color:#d7e6da;font:12px/1.4 var(--mono);letter-spacing:.07em}
+.tag{background:var(--lime);color:var(--pine);font:700 12px/1.7 var(--sans);border-radius:5px;letter-spacing:.04em;padding:2px 9px}
+.hero h1{font-size:clamp(32px,3.5vw,48px);letter-spacing:-.035em;margin:20px 0 12px}
+.hero p{max-width:68%;font-size:16px;line-height:1.85;color:#ebf3ed}
+.hero .art{position:absolute;right:-1px;bottom:9%;width:32%;height:82%;z-index:-1}
+.hero .meta{border-top:1px solid #ffffff38;padding-top:16px;margin-top:26px;display:flex;gap:14px;flex-wrap:wrap;font:13px var(--mono);color:#d9e7dd}
+.meta span:last-child{margin-left:auto}
+section{min-width:0}
+section+section{margin-top:48px;border-top:1px solid #c7d1c6;padding-top:35px}
+.heading{display:flex;gap:15px;align-items:center;margin:0 0 16px}
+#overview .heading{margin-top:36px}
+.no{display:inline-block;color:var(--jade);font:600 15px/1.2 var(--mono);padding:6px 0;border-bottom:3px solid #9ac488;flex:none}
+.lead{font-size:16px;line-height:1.83;color:#354b42;margin-bottom:18px}
+.minor,figcaption{font-size:13px;line-height:1.7;color:var(--muted);margin:8px 0 0}
+.tbl{border:1px solid var(--line);border-radius:13px;background:white;margin:15px 0 9px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.65;text-align:left;font-variant-numeric:tabular-nums}
+td,th{padding:12px 15px;vertical-align:middle;border-bottom:1px solid #e0e5de}
+th{font-weight:700;color:var(--green)}
+thead th{background:#e9eee6;color:#385447;font-weight:600;font-size:13px}
+tbody:last-child tr:last-child>*{border-bottom:0}
+tfoot>* >*{background:#eff5ed;font-weight:700;color:var(--green);border-bottom:0}
+td code,th code{background:transparent;padding:0}
+.num{text-align:right}
+.tbl .stub{width:25%}
+.risks{list-style:none;padding:0;margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.risks li{padding:17px 19px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px}
+.risks b{display:flex;align-items:center;gap:9px;color:var(--green);margin-bottom:6px;font-size:16px}
+.risks b::before{content:"";border-radius:50%;width:8px;height:8px;background:#d67e4e;flex:none}
+.note{background:var(--mint);border-left:4px solid #4a866c;padding:14px 18px;margin:18px 0 0;border-radius:0 11px 11px 0;font-size:14px}
+.note b{color:var(--green)}
+.caution{background:var(--cream);border-color:#dc8748}
+.caution b{color:var(--amber)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.cols h3{margin-top:20px}
+.cols pre{margin:8px 0}
+.cols>div{min-width:0}
+.flow{margin:18px 0}
+.flow-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.flow-in div,.flow-out div{background:white;border:1px solid #cfdcd0;padding:13px 9px;border-radius:10px;text-align:center;line-height:1.65}
+.flow b{display:block;font-size:15px;color:var(--green)}
+.flow small{font-size:13px;color:var(--muted)}
+.branch{width:100%;height:28px;display:block;color:#6b8c78}
+.flow-center{margin:auto;width:78%;border-radius:10px;text-align:center;color:white;background:var(--green);padding:12px}
+.flow-center b{color:white}
+.flow-center small{color:#dcebdd}
+.flow-out{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.flow-out div{background:var(--mint);border-color:#bfd4c6}
+.matrix td,.matrix thead th{text-align:center}
+.matrix thead th:first-child,.matrix tbody td:first-child{text-align:left}
+.on,.off,.live{white-space:nowrap;font-size:13px}
+.on,.live{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--jade)}
+.on::before,.live::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.live{color:var(--amber)}
+.off{color:var(--faint)}
+.route{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;margin:14px 0}
+.route span{background:#e6eee5;color:var(--green);border-radius:6px;padding:5px 11px;font-weight:600}
+.route i{font-style:normal;color:#63816c}
+.profile-grid tr[data-active]{background:#edf5e9}
+.profile-grid tr[data-active] th{box-shadow:inset 4px 0 var(--jade)}
+.profile-grid button{font:inherit;display:inline-block;border:0;background:transparent;text-align:left;padding:3px 0;color:var(--green);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:4px}
+.profile-grid button:hover{color:var(--jade);text-decoration-style:solid}
+.preview{background:var(--pine);padding:19px 22px;color:#eef7f2;border-radius:13px;margin-top:13px;font-size:14px;line-height:1.75}
+.preview b{color:var(--lime);display:block;font-size:16px;margin-bottom:5px}
+.preview div{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:10px;border-top:1px solid #ffffff42;padding-top:10px;font-size:13px}
+.preview div span{white-space:nowrap}
+.mock{margin-top:15px;border:1px solid #c8d3c8;padding:16px 20px;background:#fff;border-radius:12px}
+.mock strong{font-size:15px;display:block;color:var(--green);margin-bottom:10px}
+.mock dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px 16px;margin:0;font-size:13px}
+.mock dt{color:var(--muted)}
+.mock dd{margin:0;font-weight:600}
+#rollout tr>:first-child,#rollout tr>:last-child{white-space:nowrap}
+.points{padding-left:1.4em;margin:8px 0}
+.points li+li{margin-top:7px}
+.points li::marker{color:var(--jade)}
+.states{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.states div{border-top:3px solid #89ad8f;padding:10px 4px 0}
+.states b,.states small{display:block}
+.states b{color:var(--green)}
+.states small{font-size:13px;line-height:1.65;color:var(--muted);margin-top:4px}
+.states div:last-child{border-color:#dc8748}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:12px;font-size:14px}
+.links a{text-decoration:none;border-bottom:1px solid var(--line);padding:5px 0;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.links a:after{content:"↗";color:var(--jade)}
+.links a:hover{text-decoration:underline}
+.foot{border-top:1px solid var(--line);margin-top:30px;display:flex;justify-content:space-between;gap:16px;font-size:12px;color:var(--muted);padding-top:17px}
+@media (max-width:1100px){
+  .frame{grid-template-columns:218px minmax(0,1fr)}
+  aside{padding:26px 12px 20px}
+  main{padding:29px 30px 45px}
+  .hero{padding:28px 30px}
+  td,th{padding:10px 12px}
+  .mock dl{grid-template-columns:auto 1fr}
+}
+@media (max-width:900px){
+  .frame{display:block}
+  aside{position:static;height:auto;display:grid;grid-template-columns:1fr auto;padding:17px 24px;gap:13px;border:0;border-bottom:1px solid var(--line)}
+  .side-end{grid-column:2;grid-row:1;align-self:center;padding:0;border:0;margin:0}
+  .print{margin:0;padding:7px 11px}
+  nav{grid-column:1/-1;display:flex;gap:5px;flex-wrap:wrap}
+  nav a{font-size:13px;padding:5px 8px;gap:6px;margin:0}
+  .navtitle,.side-end p,.brand small{display:none}
+  main{padding:24px}
+  .brand{padding:0}
+  .brand svg{width:36px;height:36px}
+}
+@media (max-width:660px){
+  html{scroll-padding-top:12px}
+  body{font-size:14px}
+  aside{padding:15px 16px;gap:10px}
+  .brand b{font-size:20px}
+  nav{gap:3px}
+  nav a{font-size:12px}
+  nav a span{display:none}
+  main{padding:16px 16px 30px}
+  .hero{padding:22px 20px;border-radius:16px}
+  .hero h1{font-size:30px;margin:15px 0 9px}
+  .hero p{font-size:14px;max-width:100%}
+  .hero .art{width:33%;opacity:.3;bottom:25%;right:-8%}
+  .hero .meta{font-size:11px;gap:8px;margin-top:16px;padding-top:12px}
+  .hero .overline{font-size:10px}
+  .heading{gap:10px;margin-bottom:12px}
+  .lead{font-size:15px}
+  .risks,.cols,.links{grid-template-columns:1fr;gap:10px}
+  .risks li{padding:14px 15px}
+  section+section{margin-top:30px;padding-top:26px}
+  h3{margin-top:20px;font-size:16px}
+  h2{font-size:22px}
+  #overview .heading{margin-top:25px}
+  pre{font-size:12px;padding:14px}
+  .tbl{border-radius:9px}
+  th,td{padding:9px 8px;font-size:13px}
+  .wide{min-width:540px}
+  .wide.matrix{min-width:461px}
+  .tbl:has(.wide){position:relative}
+  .tbl:has(.wide)::before{content:"左右滑动查看完整表格  ↔";display:block;position:sticky;left:0;padding:5px 9px;color:var(--muted);font-size:11px;text-align:right}
+  .flow-in,.flow-out{gap:6px}
+  .flow b{font-size:13px}
+  .flow small{font-size:11px;line-height:1.5;display:block;margin-top:4px}
+  .flow-in div,.flow-out div{padding:9px 5px}
+  .flow-center{width:94%;padding:9px}
+  .states{grid-template-columns:1fr 1fr}
+  .mock{padding:13px}
+  .mock dl{font-size:12px;column-gap:10px}
+  .route{font-size:12px;gap:5px}
+  .route span{padding:4px 6px}
+  .preview{padding:15px}
+  .foot{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@page{size:A4;margin:15mm 16mm 16mm;
+  @bottom-left{content:"AutoMuse    /    配置管理设计提案     ·     评审稿";font:8pt "Microsoft YaHei",sans-serif;color:#597064}
+  @bottom-right{content:counter(page) "   /   " counter(pages);font:9pt Consolas,monospace;color:#597064}
+}
+@media print{
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body{background:white;font-size:10pt;line-height:1.65}
+  .frame,main{display:block;margin:0;padding:0;max-width:none}
+  aside,#progress,.skip,.screen,.preview,.foot{display:none!important}
+  section+section{break-before:page;border:0;padding:0;margin:0}
+  .hero{padding:22px 25px;border-radius:14px}
+  .hero h1{font-size:26pt;margin:15px 0 8px}
+  .hero p{font-size:10.5pt}
+  .hero .meta{margin-top:14px;padding-top:10px;font-size:9pt}
+  .heading,#overview .heading{margin:0 0 12px}
+  #overview .heading{margin-top:22px}
+  h2{font-size:18pt}h3{font-size:12pt;margin:16px 0 6px}
+  .lead{font-size:10.5pt;margin-bottom:12px}
+  .tbl{overflow:visible;margin:10px 0 6px;border-radius:5px}
+  table,.wide,.wide.matrix{min-width:0}
+  table,th,td,thead th{font-size:9.5pt}
+  td,th{padding:8px 9px}
+  tr,pre,figure,.note,li,.mock{break-inside:avoid}
+  h2,h3,.heading{break-after:avoid}
+  .cols,.risks,.links{grid-template-columns:1fr 1fr;gap:12px}
+  .risks li{font-size:9.5pt;padding:14px}
+  .risks b{font-size:11pt}
+  .note{padding:12px 14px;font-size:9.5pt;margin-top:14px}
+  pre{padding:12px;font-size:9pt;line-height:1.55}
+  .minor,figcaption,.states small,.flow small, .mock dl{font-size:9pt}
+  .flow{margin:12px 0}
+  .flow-in div,.flow-out div,.flow-center{padding:9px}
+  .flow b{font-size:10pt}
+  .route{margin:10px 0;font-size:9pt}
+  .mock dl{grid-template-columns:auto 1fr auto 1fr;gap:7px 12px}
+  .mock{padding:12px}
+  .profile-grid tr[data-active]{background:white}
+  .profile-grid tr[data-active] th{box-shadow:none}
+  .profile-grid button{padding:0;text-decoration:none}
+  #structure tbody th code{white-space:nowrap}
+  #rollout td,#rollout th{font-size:9pt;padding:6px 8px}
+  #rollout .points{font-size:9.5pt}
+  #rollout .points li+li{margin-top:4px}
+  .links{font-size:9pt;gap:3px 16px;margin-top:7px}
+  .links a{padding:3px 0}
+  .links a:after{content:""}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">跳至正文</a>
+<div id="progress" aria-hidden="true"></div>
+<div class="frame">
+<aside>
+  <a class="brand" href="#top" aria-label="AutoMuse，返回文档开头">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#15483c"/><path d="M7 23h5l4-10 6 19 5-23 5 20 3-6h3" fill="none" stroke="#d2ea71" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><b>AutoMuse</b><small>工程设计文档</small></div>
+  </a>
+  <nav aria-label="章节目录">
+    <p class="navtitle">文档目录</p>
+    <a href="#overview" aria-current="location"><span>01</span>现状与交付风险</a>
+    <a href="#structure"><span>02</span>配置分层与存储</a>
+    <a href="#mimamori"><span>03</span>控制服务模式</a>
+    <a href="#recommender"><span>04</span>推荐服务模式</a>
+    <a href="#profiles"><span>05</span>交付方案与界面</a>
+    <a href="#validation"><span>06</span>校验与生效确认</a>
+    <a href="#rollout"><span>07</span>迁移与验收</a>
+  </nav>
+  <div class="side-end">
+    <p>适用范围<br><b>mimamori · recommender</b></p>
+    <button class="print" type="button" hidden id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>打印 / 保存 PDF</button>
+  </div>
+</aside>
+<main id="content">
+  <header class="hero" id="top">
+    <div class="overline"><span class="tag">设计提案</span> AUTOMUSE &nbsp;/&nbsp; 2026.12.17</div>
+    <h1>配置管理设计提案</h1>
+    <p>让客户按使用场景选择运行方案，由各服务推导底层开关，在启动前发现配置错误，并在启动后显示实际运行状态。</p>
+    <svg class="art" viewBox="0 0 320 190" aria-hidden="true" preserveAspectRatio="xMaxYMid meet">
+      <defs>
+        <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.05" fill="#8fbaa6" opacity=".42"/></pattern>
+        <linearGradient id="signal"><stop stop-color="#d2ea71" stop-opacity="0"/><stop offset=".32" stop-color="#d2ea71"/><stop offset=".98" stop-color="#d2ea71"/></linearGradient>
+      </defs>
+      <rect width="320" height="190" fill="url(#dots)"/>
+      <g fill="none" stroke="#6da78d" stroke-width="1.4" opacity=".65">
+        <path d="M0 96C62 96 66 56 98 56S145 148 178 148 213 37 250 37 289 86 320 86"/>
+        <path d="M0 97C44 97 79 142 110 142S156 28 183 28 225 138 254 138 298 100 320 100"/>
+        <path d="M0 98C44 98 74 116 110 116S159 65 184 65 227 121 251 121 299 95 320 95"/>
+      </g>
+      <g fill="none" stroke="#80ab98" stroke-dasharray="3 5"><path d="M98 10V176M164 10V176M232 10V176"/></g>
+      <path d="M0 96C45 96 53 78 75 78S90 108 98 108 118 34 134 34 151 152 164 152 196 63 212 63 223 87 232 87 248 43 259 43 271 96 287 96H320" fill="none" stroke="url(#signal)" stroke-width="3.4"/>
+      <g fill="#103c33" stroke="#d2ea71" stroke-width="3"><circle cx="98" cy="108" r="7"/><circle cx="164" cy="152" r="7"/><circle cx="232" cy="87" r="7"/></g>
+    </svg>
+    <div class="meta"><span>mimamori</span><span>+</span><span>recommender</span><span>v0.1 · 评审稿</span></div>
+  </header>
+  <section id="overview" aria-labelledby="title1">
+    <div class="heading"><span class="no">01</span><h2 id="title1">现状与交付风险</h2></div>
+    <p class="lead">建议保留两个服务的设置界面，把容易配错的开关组合整理成可选模式。验证旧配置能可靠迁移后，再将业务设置移出 <code>.env</code>。</p>
+    <div class="tbl">
+      <table aria-label="配置字段规模">
+        <thead><tr><th scope="col">模块</th><th scope="col" class="num">模型定义字段</th><th scope="col" class="num">本机 .env 赋值项</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">mimamori（含 Tension Bridge）</th><td class="num">73</td><td class="num">73</td></tr>
+          <tr><th scope="row">recommender</th><td class="num">88</td><td class="num">26</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row">合计</th><td class="num">161</td><td class="num">99</td></tr></tfoot>
+      </table>
+    </div>
+    <p class="minor">统计于 2026 年 12 月 17 日，按两个模块分别计数。未赋值的字段可采用默认值。检查时，两份本机文件均未发现重复或未识别的键。下列为可复现的配置风险示例。</p>
+    <ul class="risks">
+      <li><b>拼错键名，功能仍然开启</b>两个服务的设置模型均使用 <code>extra="ignore"</code>。误写 <code>LLM_ENABELD=false</code> 时，正确的键没有被赋值。若其他来源也未指定，旧版开关的默认值会让查询改写保持开启。</li>
+      <li><b>服务启动，干预循环没运行</b>打开 <code>INTERVENTION_LOOP_ENABLED</code> 却关闭 <code>PLAYBACK_OBSERVATION_ENABLED</code>，当前后端会记录警告。HTTP 服务可以响应，但干预循环缺少观测样本，无法启动。</li>
+      <li><b>开关打开，音频未参与检索</b>即使 <code>AUDIO_RETRIEVAL_ENABLED=true</code>，当 <code>FUSION_WEIGHT_AUDIO=0</code> 时，音频分支仍不启用。界面仅展示开关值，容易误导操作人员。</li>
+      <li><b>保存后，各进程生效时间不同</b>使用现有 BAT 启动时，mimamori 需手动重启，recommender 会监听 <code>.env</code> 并重载。Tension Bridge 的实际发送行为还取决于启动参数。</li>
+    </ul>
+    <div class="note"><b>评审范围</b>　下文的 TOML、运行模式、交付方案与界面均为拟议设计。示例无法直接替换现有配置，本提案不改变服务的运行行为。</div>
+  </section>
+
+  <section id="structure" aria-labelledby="title2">
+    <div class="heading"><span class="no">02</span><h2 id="title2">配置分层与存储</h2></div>
+    <p class="lead">日常操作只需选择场景。安装人员负责连接与认证，研发人员维护算法参数。每个字段只指定一个权威来源，避免同一功能被多个文件反复覆盖。</p>
+    <div class="tbl">
+      <table class="wide" aria-label="四层配置职责">
+        <thead><tr><th>层级</th><th>管理内容</th><th>使用者</th><th>建议入口</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">L1　交付方案</th><td>展示会、效果评估、实际干预</td><td>客户、操作员</td><td>已验证的 Profile 列表</td></tr>
+          <tr><th scope="row">L2　功能模式</th><td>干预阶段、检索方式、AI 提供方</td><td>客户技术人员</td><td>受限的单选项或下拉框</td></tr>
+          <tr><th scope="row">L3　算法与实验</th><td>融合权重、阈值、A/B 分流</td><td>研发人员</td><td>高级设置与 TOML</td></tr>
+          <tr><th scope="row">L4　部署环境</th><td>数据库、密钥、服务地址</td><td>部署人员</td><td>系统设置与 <code>.env</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>一次选择，两端分别校验</h3>
+    <figure class="flow" aria-label="从配置来源到两个服务的有效配置">
+      <div class="flow-in">
+        <div><b>运行方案</b><small>从预设生成模式选择</small></div>
+        <div><b>本机部署信息</b><small>连接参数与凭据</small></div>
+        <div><b>算法与约束</b><small>调优值、默认值与依赖</small></div>
+      </div>
+      <svg class="branch" viewBox="0 0 600 28" preserveAspectRatio="none" aria-hidden="true"><path d="M98 0V13H502V0M300 0V27" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M296 21L300 28 304 21" fill="currentColor"/></svg>
+      <div class="flow-center"><b>各服务独立解析，校验后生成实际配置</b><small>检查类型、依赖和风险，再核对双方使用的方案版本</small></div>
+      <svg class="branch" viewBox="0 0 600 28" preserveAspectRatio="none" aria-hidden="true"><path d="M300 0V13M148 26V13H452V26" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M144 21L148 28 152 21M448 21L452 28 456 21" fill="currentColor"/></svg>
+      <div class="flow-out">
+        <div><b>mimamori</b><small>观测、干预与数据转发</small></div>
+        <div><b>recommender</b><small>检索、重排与模型选择</small></div>
+      </div>
+      <figcaption>两端继续通过 HTTP 协作，保留各自的 Python 环境和配置模型。通过方案名称与版本核对部署，避免任一服务直接读写另一服务的文件。</figcaption>
+    </figure>
+    <h3>建议的文件职责</h3>
+    <p>以 <code>mimamori/backend/</code> 和 <code>recommender/</code> 为各自的项目根目录，两端采用相同的目录约定。</p>
+    <div class="tbl">
+      <table aria-label="服务内目录与用途">
+        <tbody>
+          <tr><th scope="row"><code>.env</code></th><td>只存本机部署值，如 <code>DATABASE_URL</code>、API 密钥和服务地址。示例文件只提供占位符。</td></tr>
+          <tr><th scope="row"><code>config/profiles/*.toml</code></th><td>记录版本化的方案模板。只在选择方案时生成候选配置，运行时不再次叠加模板。</td></tr>
+          <tr><th scope="row"><code>config/settings.toml</code></th><td>保存已确认的业务配置、<code>schema_version</code> 与来源方案版本。人工修改后标记为自定义。</td></tr>
+          <tr><th scope="row"><code>settings.py</code></th><td>维护类型、默认值、依赖、派生开关与锁定项。保留现有 Tension 驾驶员上下文文件的独立职责。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note"><b>明确优先级</b>　部署类字段按进程环境、<code>.env</code>、代码默认值的顺序取值。业务字段迁移后由 TOML 管理，遇到旧开关冲突时提示处理，禁止静默覆盖。</div>
+  </section>
+  <section id="mimamori" aria-labelledby="title3">
+    <div class="heading"><span class="no">03</span><h2 id="title3">mimamori · 控制服务模式</h2></div>
+    <p class="lead">现有设置界面已定义五种预设。建议把它们提升为后端认可的运行模式。四个布尔开关共有 16 种组合，用户只需从已有的 5 种组合中选择。</p>
+    <div class="route" aria-label="干预功能的前置依赖，从左至右依次增加">
+      <span>播放观测</span><i aria-hidden="true">→</i><span>干预判断</span><i aria-hidden="true">→</i><span>实际切歌</span><i aria-hidden="true">→</i><span>动态重新推荐</span>
+    </div>
+    <div class="tbl">
+      <table class="matrix wide" aria-label="五种干预模式的功能矩阵">
+        <thead><tr><th>拟议模式</th><th>播放观测</th><th>干预判断</th><th>实际切歌</th><th>动态重荐</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>demo</code>　基础演示</th><td class="off">关</td><td class="off">关</td><td class="off">关</td><td class="off">关</td></tr>
+          <tr><th scope="row"><code>observation</code>　仅观测</th><td><span class="on">开</span></td><td class="off">关</td><td class="off">关</td><td class="off">关</td></tr>
+          <tr><th scope="row"><code>shadow</code>　模拟干预</th><td><span class="on">开</span></td><td><span class="on">开</span></td><td class="off">关</td><td class="off">关</td></tr>
+          <tr><th scope="row"><code>execute</code>　执行干预</th><td><span class="on">开</span></td><td><span class="on">开</span></td><td><span class="live">开</span></td><td class="off">关</td></tr>
+          <tr><th scope="row"><code>adaptive</code>　自适应干预</th><td><span class="on">开</span></td><td><span class="on">开</span></td><td><span class="live">开</span></td><td><span class="live">开</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="minor">表中“实际切歌”指干预循环发出播放命令，手动播放不受此列限制。模拟干预会记录系统原本会执行的动作，不会自动切歌。</p>
+    <h3>同一行为，从四个开关缩减为一个选项</h3>
+    <p>以执行干预为例，系统根据 <code>execute</code> 推导四项状态。保存时仅持久化模式，派生开关对用户只读。</p>
+    <div class="cols">
+      <div><p class="minor">现有 .env 写法</p>
+<pre><code>PLAYBACK_OBSERVATION_ENABLED=<em>true</em>
+INTERVENTION_LOOP_ENABLED=<em>true</em>
+INTERVENTION_EXECUTE_ENABLED=<em>true</em>
+INTERVENTION_RERECOMMEND_ENABLED=<em>false</em></code></pre>
+      </div>
+      <div><p class="minor">拟议 settings.toml 写法</p>
+<pre><code>schema_version = <em>1</em>
+
+[operation]
+mode = <em>"execute"</em></code></pre>
+      </div>
+    </div>
+    <h3>自动反馈、结果转发和传感器桥接单独设置</h3>
+    <div class="cols">
+      <div>
+<pre><code>[feedback]
+automatic = <em>false</em>
+forward_outcomes = <em>true</em>
+
+[tension]
+mode = <em>"dry_run"</em></code></pre>
+      </div>
+      <div>
+        <p class="minor"><strong>自动反馈</strong>影响播放器的反馈方式，与后台播放观测分开控制。</p>
+        <p class="minor"><strong>结果转发</strong>需要播放观测，但开启观测不代表同意转发。示例假设已单独确认转发。</p>
+        <p class="minor"><strong>传感器桥接</strong>可选择 <code>disabled</code>、<code>dry_run</code> 或 <code>send</code>，分别表示停用、模拟、实际发送。</p>
+      </div>
+    </div>
+    <div class="note caution"><b>保留真实发送的显式确认</b>　当前桥接 BAT 固定以 <code>--dry-run</code> 启动。拟议的 <code>send</code> 模式仍需显式 <code>--send</code> 和有效的驾驶员上下文。若配置与启动命令不符，界面应标明实际执行方式。</div>
+    <div class="note"><b>迁移原则</b>　仅自动映射与五种预设完全一致的旧组合。其余 11 种组合列出冲突项，交由维护人员选择，不自动补开观测、转发或真实播放控制。</div>
+  </section>
+
+  <section id="recommender" aria-labelledby="title4">
+    <div class="heading"><span class="no">04</span><h2 id="title4">recommender · 推荐服务模式</h2></div>
+    <p class="lead">沿用现有三种检索预设，将检索方式、AI 提供方、重排序和实验拆开。界面只显示当前模式需要填写的参数。</p>
+    <h3>检索方式与融合权重</h3>
+    <div class="tbl">
+      <table aria-label="三种检索模式与权重">
+        <thead><tr><th>模式</th><th>歌词权重</th><th>音频权重</th><th>客户需要设置</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>lyrics</code>　歌词</th><td>1</td><td>0</td><td>选择模式</td></tr>
+          <tr><th scope="row"><code>audio</code>　音频</th><td>0</td><td>1</td><td>选择模式</td></tr>
+          <tr><th scope="row"><code>hybrid</code>　混合</th><td>1 − w</td><td>w</td><td>选择模式并设定音频权重</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cols">
+      <div>
+<pre><code>[retrieval]
+mode = <em>"hybrid"</em>
+audio_weight = <em>0.4</em></code></pre>
+      </div>
+      <div>
+        <p class="minor">本例为 <strong>歌词 60% 与音频 40%</strong>。混合模式仅接受 <code>0 &lt; w &lt; 1</code>，程序计算歌词权重，使总和始终为 1。单一模式的权重固定，隐藏滑块。</p>
+      </div>
+    </div>
+    <p>选择音频或混合检索时，预先检查 CLAP 服务、音频向量集合、模型及维度。运行时若音频分支不可用，须标明实际使用的检索方式和降级原因。</p>
+    <h3>LLM 与 Embedding 各自选择提供方</h3>
+    <div class="cols">
+      <div>
+<pre><code>[llm]
+provider = <em>"ollama"</em>
+model = <em>"qwen3:8b"</em>
+
+[embedding]
+provider = <em>"openai"</em>
+model = <em>"text-embedding-3-small"</em></code></pre>
+      </div>
+      <div>
+        <p class="minor">查询改写可选择 <code>disabled</code>、<code>openai</code>、<code>ollama</code> 或 <code>openai_compatible</code>。关闭时隐藏模型与温度设置。</p>
+        <p class="minor">向量模型独立配置，必须与建库时使用的模型和维度匹配。左侧示例只把查询改写放到本机，向量请求仍会发往外部服务。界面应分别标明两条请求的目的地。</p>
+      </div>
+    </div>
+    <h3>个性化重排、效果重排与 A/B 实验</h3>
+    <div class="cols">
+      <div>
+<pre><code>[reranking]
+personalization = <em>true</em>
+effect = <em>false</em>
+
+[experiment]
+audio_ab_test = <em>false</em>
+effect_ab_test = <em>false</em></code></pre>
+      </div>
+      <div>
+        <p class="minor">个性化重排使用偏好信号。效果重排使用干预效果数据，可独立选择。开启效果重排前应确认是否已有可用的历史样本。</p>
+        <p class="minor">分流比例、探索权重和衰减周期放在高级设置中。对应的音频检索或效果重排未启用时，不允许开启该项 A/B 实验。</p>
+      </div>
+    </div>
+    <div class="note"><b>兼容旧版</b>　迁移时先展示 <code>LLM_*</code>、<code>EMBEDDING_*</code> 和旧版 <code>OPENAI_*</code> 的最终取值来源。将隐式回退转换为明确选择，保留密钥与服务地址的匹配限制，禁止将旧密钥转发到其他地址。</div>
+  </section>
+  <section id="profiles" aria-labelledby="title5">
+    <div class="heading"><span class="no">05</span><h2 id="title5">交付方案与设置界面</h2></div>
+    <p class="lead">用一组命名方案协调两个服务。以下六种组合供评审，具体模式和资源要求仍需客户验收。正式交付时只展示在目标环境中通过验证的方案。</p>
+    <p class="minor screen" id="hint" hidden>选择方案名称预览运行影响。演示只在本页内切换，不会读取或修改本机设置。</p>
+    <div class="tbl">
+      <table class="wide profile-grid" aria-label="六种交付方案建议">
+        <thead><tr><th>方案</th><th>控制模式</th><th>检索</th><th>效果重排</th><th>使用场景</th></tr></thead>
+        <tbody>
+          <tr data-flags="000" data-text="验证推荐、播放与手动反馈。使用歌词检索，无需为音频分支启动 CLAP。"><th scope="row">Demo</th><td><code>demo</code></td><td>歌词</td><td>关</td><td>基础功能演示</td></tr>
+          <tr data-flags="000" data-text="展示歌词与音频联合检索。会前核对两套向量集合和 CLAP 连通性，保持生理观测与自动切歌关闭。"><th scope="row">Exhibition</th><td><code>demo</code></td><td>混合</td><td>关</td><td>展示会现场</td></tr>
+          <tr data-flags="100" data-text="记录推荐曲目播放期间的生理信号，用于效果分析。先检查传感器、数据库和观测范围，不进行干预判断。"><th scope="row">Observation</th><td><code>observation</code></td><td>混合</td><td>关</td><td>生理数据与效果采集</td></tr>
+          <tr data-flags="100" data-text="记录观测结果和系统原本会执行的操作，用于评估干预策略。此阶段不发送自动切歌命令。"><th scope="row">Evaluation</th><td><code>shadow</code></td><td>混合</td><td>关</td><td>干预策略验证</td></tr>
+          <tr data-flags="110" data-text="根据观测结果实际控制播放，从既有队列中切歌。启用前确认 Spotify 授权、可播放设备及真实控制权限。"><th scope="row">Intervention</th><td><code>execute</code></td><td>混合</td><td>关</td><td>实际干预验证</td></tr>
+          <tr data-flags="111" data-text="干预过程中按需请求新候选曲目，并让已有的效果数据参与排序。还需验证推荐延迟、历史样本和超时后的队列回退。"><th scope="row">Adaptive</th><td><code>adaptive</code></td><td>混合</td><td>开</td><td>动态推荐与效果优化</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="preview" class="preview" role="status" aria-live="polite" aria-atomic="true" hidden>
+      <b id="profile-name"></b><p id="profile-description"></p>
+      <div><span id="recording"></span><span id="switching"></span><span id="ranking"></span><span>结果转发 · 独立确认</span></div>
+    </div>
+    <div class="note caution"><b>高风险操作单独确认</b>　从演示切换到观测或执行干预前，列明采集范围、留存时间和自动切歌行为。数据转发单独授权，效果重排不自动开启转发。继续锁定尚未通过隐私审查的接管观测选项。</div>
+    <h3>保留现有两个本机设置界面</h3>
+    <p>复用现有的多语言文案、预设、差异预览、连接检查、备份与审计。按使用者重新组织页面，普通用户默认只看基本设置。</p>
+    <div class="tbl">
+      <table aria-label="三类设置入口">
+        <thead><tr><th>入口</th><th>使用者</th><th>操作范围</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">基本设置</th><td>客户</td><td>选择交付方案，核对功能与风险，查看生效状态。</td></tr>
+          <tr><th scope="row">高级设置</th><td>技术与研发人员</td><td>调整模型、权重、实验与阈值，默认折叠。</td></tr>
+          <tr><th scope="row">系统设置</th><td>部署与运维人员</td><td>配置服务地址、数据库与密钥，连接信息脱敏。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <figure class="mock" lang="ja">
+      <strong>システム動作設定　<span class="minor">展示会デモの表示例</span></strong>
+      <dl>
+        <dt>運用プロファイル</dt><dd>展示会デモ</dd>
+        <dt>生体情報の記録</dt><dd>無効</dd>
+        <dt>音楽検索方式</dt><dd>ハイブリッド検索</dd>
+        <dt>自動介入</dt><dd>無効</dd>
+        <dt>AI 推論環境</dt><dd>ローカル AI</dd>
+        <dt>実験機能</dt><dd>無効</dd>
+      </dl>
+    </figure>
+    <p class="minor">日文界面示例沿用本机运维工具的使用场景。按 ADR 0004，两个编辑器与操作员控制台保持分离。现场如需即时切换，由对应服务提供专用 HTTP 接口，控制台不读写密钥和配置文件。</p>
+  </section>
+
+  <section id="validation" aria-labelledby="title6">
+    <div class="heading"><span class="no">06</span><h2 id="title6">校验与生效确认</h2></div>
+    <p class="lead">设置界面保存、命令行预检和服务启动应复用同一套校验规则。即使有人绕过界面手工改文件，也能在功能启用前看到具体问题。</p>
+    <div class="tbl">
+      <table class="wide" aria-label="配置错误处理规则">
+        <thead><tr><th class="stub">检查项</th><th>异常示例</th><th>建议处理</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">键名、重复与别名</th><td>拼错键名、重复赋值、新旧名称冲突</td><td>指出文件、行号和候选键。阻止应用，不自动纠错。</td></tr>
+          <tr><th scope="row">类型、范围与枚举</th><td><code>mode = "excute"</code> 或混合权重为 0</td><td>列出合法选项或边界。无效输入不得回退至默认模式。</td></tr>
+          <tr><th scope="row">功能依赖</th><td>没有播放观测却要求转发结果</td><td>说明缺少的条件，允许取消依赖功能，禁止自动开启采集。</td></tr>
+          <tr><th scope="row">部署与跨服务配置</th><td>方案版本不同、向量维度不匹配、CLAP 离线</td><td>逐项显示失败原因。阻止启用缺少必要资源的方案，保留可独立使用的模式。</td></tr>
+          <tr><th scope="row">高风险变更</th><td>开始采集、向外转发、真实切歌</td><td>展示变更前后差异与生效范围，要求单独确认。未确认时保留原配置。</td></tr>
+          <tr><th scope="row">版本与恢复</th><td>老版本配置、写入中断、部署后验证失败</td><td>校验版本，备份后原子写入。可恢复上一份验证通过的配置，并重新核验两端。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>把错误提示写成可执行的修复建议</h3>
+<pre><code><i>config/settings.toml · 第 4 行 · operation.mode</i>
+无法识别 <em>"excute"</em>，是否要使用 <em>"execute"</em>？
+可选值为 demo、observation、shadow、execute、adaptive。
+配置未应用。execute 会发出真实播放命令，启用前请确认。</code></pre>
+    <div class="note"><b>严格校验的边界</b>　新 TOML 模型可使用 <code>extra="forbid"</code>。旧 <code>.env</code> 按文件的全部合法使用者核对键名。mimamori 后端与桥接程序共用文件，recommender 还需识别 CLAP、Docker Compose 和旧别名。不要对整台机器的环境变量做未知键拦截。</div>
+    <h3>分别展示“已保存”和“已运行”</h3>
+    <div class="states">
+      <div><b>已保存</b><small>文件通过校验并完成备份，显示新版本。</small></div>
+      <div><b>待重启</b><small>列出仍在使用旧配置的服务或桥接进程。</small></div>
+      <div><b>运行中</b><small>进程报告的版本、模式与任务状态符合预期。</small></div>
+      <div><b>降级或未就绪</b><small>显示具体缺失项、影响和修复建议。</small></div>
+    </div>
+    <p class="minor">两端的 <code>/healthz</code> 只能确认 HTTP 服务存活。还需读取实际模式、观测任务是否取得执行权、检索分支是否可用。状态页和审计记录应隐藏令牌、数据库口令及其他敏感值。</p>
+  </section>
+
+  <section id="rollout" aria-labelledby="title7">
+    <div class="heading"><span class="no">07</span><h2 id="title7">迁移与验收</h2></div>
+    <p class="lead">第一步先完善校验和字段清单，保留现有文件格式。每个阶段都要能对比新旧行为，并提供恢复路径。</p>
+    <div class="tbl">
+      <table class="wide" aria-label="五阶段实施计划">
+        <thead><tr><th>阶段</th><th>主要工作</th><th>完成条件</th><th>风险</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">01　字段清点</th><td>逐项标记 161 个字段的归属、来源、依赖和风险。统一保存与启动校验。</td><td>能识别未知键、重复键、无效值和无效组合，合法共享字段正常通过。</td><td>低</td></tr>
+          <tr><th scope="row">02　模式整合</th><td>引入五种控制模式和三种检索模式，并兼容旧配置。</td><td>现有预设逐一等价映射。其余组合明确报告，禁止自动提高权限。</td><td>中低</td></tr>
+          <tr><th scope="row">03　方案交付</th><td>拆分三类设置入口，建立版本化方案，显示实际生效状态。</td><td>客户可通过界面选择方案、核对风险，能区分保存与生效。</td><td>中</td></tr>
+          <tr><th scope="row">04　存储迁移</th><td>业务参数迁移至 TOML，保留部署用 <code>.env</code>。提供预览、备份和恢复。</td><td>迁移前后有效值一致，冲突可定位，回滚后两个服务通过复查。</td><td>中</td></tr>
+          <tr><th scope="row">05　在线切换</th><td>有明确现场需求后，为允许热切换的功能提供专用 API。</td><td>验证授权、审计与会话一致性，运行中的会话不会混用两套规则。</td><td>较高</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>交付前建议演练的四个场景</h3>
+    <ol class="points">
+      <li><strong>拼写错误。</strong> 故意写错字段和枚举，确认设置界面与直接启动均指出相同问题，且不会意外启用 LLM 或真实播放。</li>
+      <li><strong>从评估切换到执行。</strong> 比对 <code>shadow</code> 与 <code>execute</code> 的差异。未确认时不发送命令，确认后在测试设备上核对播放行为。</li>
+      <li><strong>依赖不可用。</strong> 在测试环境模拟 CLAP 或传感器离线，确认页面能说明受影响的功能，基础演示仍可单独选择。</li>
+      <li><strong>恢复旧配置。</strong> 模拟仅一端重启，确认能发现版本不一致。恢复上一份已验证的配置后，核对两端模式与任务状态。</li>
+    </ol>
+    <div class="note"><b>建议优先交付的设计成果</b>　一份逐字段的配置清单，用“保留、合并、派生、隐藏、废弃”标明处置方式，并附旧键映射与回滚要求。本文给出分类原则和示例，不含逐字段清单。</div>
+    <h3>仓库内的实现依据</h3>
+    <p class="minor">以下相对链接以本文件位于 AutoMuse 的 docs 目录为前提。将 HTML 单独复制到其他设备后，正文、导航和方案预览仍可离线使用。</p>
+    <div class="links">
+      <a href="../mimamori/backend/app/infra/settings.py">mimamori 配置模型</a>
+      <a href="../recommender/src/tan_recommender/infrastructure/settings.py">recommender 配置模型</a>
+      <a href="../mimamori/backend/app/infra/config_editor/presets.py">控制服务现有运行预设</a>
+      <a href="../recommender/tool/settings_ui/service.py">推荐服务现有检索预设</a>
+      <a href="../mimamori/backend/app/infra/config_editor/validation.py">控制服务校验规则</a>
+      <a href="../recommender/tool/settings_ui/rules.py">推荐服务校验规则</a>
+      <a href="../mimamori/docs/guides/operation_guide_jp.md">mimamori 操作指南（日文）</a>
+      <a href="../recommender/tool/settings_ui/README.md">推荐服务设置界面说明</a>
+      <a href="../UI/docs/decisions/0004-keep-settings-ui-separate.md">ADR 0004 · 设置界面与操作台分离</a>
+      <a href="monorepo-integration.md">AutoMuse 仓库整合记录</a>
+    </div>
+  </section>
+  <footer class="foot"><span>AutoMuse · 配置管理设计提案 · v0.1</span><a href="#top">返回顶部 ↑</a></footer>
+</main>
+</div>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const print = byId('print');
+  print.hidden = false;
+  print.addEventListener('click', () => window.print());
+
+  const rows = Array.from(document.querySelectorAll('.profile-grid tbody tr'));
+  const controls = rows.map(row => {
+    const label = row.querySelector('th');
+    const button = document.createElement('button');
+    button.textContent = label.textContent;
+    button.type = 'button';
+    button.setAttribute('aria-controls','preview');
+    label.replaceChildren(button);
+    button.addEventListener('click', () => selectProfile(row));
+    return button;
+  });
+  function selectProfile(selected) {
+    rows.forEach((row, i) => {
+      row.toggleAttribute('data-active', row === selected);
+      controls[i].setAttribute('aria-pressed', String(row === selected));
+    });
+    byId('profile-name').textContent = selected.cells[0].textContent + ' · ' + selected.cells[4].textContent;
+    byId('profile-description').textContent = selected.dataset.text;
+    ['recording', 'switching', 'ranking'].forEach((id, index) => {
+      const caption = ['生理观测', '自动切歌', '效果重排'][index];
+      byId(id).textContent = caption + ' · ' + (selected.dataset.flags[index] === '1' ? '开启' : '关闭');
+    });
+  }
+  selectProfile(rows[1]);
+  byId('hint').hidden = byId('preview').hidden = false;
+
+  const nav = Array.from(document.querySelectorAll('nav a'));
+  const sections = nav.map(a => byId(a.hash.slice(1)));
+  const tables = Array.from(document.querySelectorAll('.tbl'));
+  function setupTables() {
+    for (const wrap of tables) {
+      if (wrap.scrollWidth > wrap.clientWidth + 1) {
+        wrap.tabIndex = 0;
+        wrap.setAttribute('role','region');
+        wrap.setAttribute('aria-label', wrap.firstElementChild.getAttribute('aria-label') + '，可左右滚动');
+      } else {
+        wrap.removeAttribute('tabindex');
+        wrap.removeAttribute('role');
+        wrap.removeAttribute('aria-label');
+      }
+    }
+  }
+  let current = -1, pending = false;
+  function refresh() {
+    pending = false;
+    const limit = document.documentElement.scrollHeight - window.innerHeight;
+    const ratio = limit > 0 ? Math.min(1, Math.max(0, window.scrollY / limit)) : 0;
+    byId('progress').style.transform = 'scaleX(' + ratio + ')';
+    let next = 0;
+    sections.forEach((section, index) => {
+      if (section.getBoundingClientRect().top <= 100 || ratio >= .999) next = index;
+    });
+    if (next === current) return;
+    if (current >= 0) nav[current].removeAttribute('aria-current');
+    nav[next].setAttribute('aria-current','location');
+    current = next;
+  }
+  window.addEventListener('scroll', () => {
+    if (!pending) { pending = true; window.requestAnimationFrame(refresh); }
+  }, {passive:true});
+  window.addEventListener('resize', () => { setupTables(); refresh(); });
+  setupTables();
+  refresh();
+})();
+</script>
+</body>
+</html>
