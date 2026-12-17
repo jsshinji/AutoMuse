@@ -98,7 +98,9 @@
     "privacy_review": "隐私审查通过前锁定"
   },
   "retired": {
-    "spotify_oauth_in_recommender": "Spotify OAuth 由 TAN_recommender 处理；需与 Spotify 控制台登记值一致的回调地址是 TAN_recommender .env 中的 SPOTIFY_REDIRECT_URI。"
+    "spotify_oauth_in_recommender": "Spotify OAuth 由 TAN_recommender 处理；需与 Spotify 控制台登记值一致的回调地址是 TAN_recommender .env 中的 SPOTIFY_REDIRECT_URI。",
+    "never_read": "早期版本中定义，但从未被任何代码读取。",
+    "spotify_credentials_in_recommender": "Spotify OAuth 由 TAN_recommender 处理；Client ID、Client Secret 和账户 API 地址从 TAN_recommender 的 .env 读取。"
   },
   "preflight": {
     "title": "部署前检查（.env 以外的部分）",
@@ -169,7 +171,6 @@
   },
   "field": {
     "app_name": {"label": "应用名称"},
-    "app_env": {"label": "运行环境名"},
     "api_prefix": {
       "label": "API 路径前缀",
       "note": "修改后所有端点以及 player_test.html 的 URL 都会变化。"
@@ -178,22 +179,13 @@
       "label": "数据库 URL",
       "note": "asyncpg 格式的 PostgreSQL 连接串。修改后请同时确认迁移的目标库。"
     },
-    "redis_url": {"label": "Redis URL"},
-    "llm_base_url": {"label": "LLM 服务基础 URL"},
     "spotify_base_url": {"label": "Spotify Web API 基础 URL"},
-    "spotify_accounts_base_url": {"label": "Spotify 账户 API 基础 URL"},
     "spotify_token": {"label": "Spotify 访问令牌（固定）"},
-    "spotify_client_id": {"label": "Spotify Client ID"},
-    "spotify_client_secret": {"label": "Spotify Client Secret"},
     "spotify_default_driver_id": {
       "label": "默认驾驶员 ID",
       "note": "未指定 driver_id 的 API 调用以及观测/干预循环使用该驾驶员。"
     },
     "spotify_scope": {"label": "Spotify OAuth scope"},
-    "recommender_store_mode": {
-      "label": "推荐存储模式",
-      "note": "memory_db_fallback：优先内存，找不到时查询数据库。"
-    },
     "recommender_base_url": {"label": "推荐服务（TAN_recommender）基础 URL"},
     "recommender_timeout_ms": {"label": "推荐服务超时（ms）"},
     "auto_observation_enabled": {

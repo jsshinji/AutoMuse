@@ -18,6 +18,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Retired seven settings that nothing read**: `APP_ENV`, `REDIS_URL`, `LLM_BASE_URL`,
+  `RECOMMENDER_STORE_MODE`, and the Spotify OAuth client settings
+  `SPOTIFY_ACCOUNTS_BASE_URL`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` (OAuth runs in
+  TAN_recommender, which reads its own copies). They are gone from `Settings` and
+  `.env.example` and listed in `RETIRED_KEYS`, so the settings editor reports a
+  leftover line as safe to delete instead of as missing or unknown. No behaviour
+  changes; existing `.env` files keep working.
+
 - **Squashed the migration chain into a single initial migration.** The seven
   migrations from `20260511` to `20260803_02` are replaced by
   `20260812_initial_schema`. Every deployed database is rebuilt from empty at

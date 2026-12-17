@@ -11,24 +11,16 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: Annotated[str, Ui("base", tier="internal")] = "EOS Music PoC API"
-    app_env: Annotated[str, Ui("base")] = "local"
     api_prefix: Annotated[str, Ui("base", tier="connection")] = "/poc/music"
 
     database_url: Annotated[str, Ui("base", tier="connection")] = (
         "postgresql+asyncpg://postgres:postgres@localhost:5432/eos_music"
     )
-    redis_url: Annotated[str, Ui("base", tier="connection")] = "redis://localhost:6379/0"
 
-    llm_base_url: Annotated[str | None, Ui("recommender", tier="connection")] = None
     spotify_base_url: Annotated[str, Ui("spotify", tier="connection")] = (
         "https://api.spotify.com/v1"
     )
-    spotify_accounts_base_url: Annotated[str, Ui("spotify", tier="connection")] = (
-        "https://accounts.spotify.com"
-    )
     spotify_token: Annotated[str | None, Ui("spotify", tier="secret")] = None
-    spotify_client_id: Annotated[str | None, Ui("spotify", tier="connection")] = None
-    spotify_client_secret: Annotated[str | None, Ui("spotify", tier="secret")] = None
     spotify_default_driver_id: Annotated[str, Ui("spotify", tier="switch")] = "driver_001"
     spotify_scope: Annotated[str, Ui("spotify")] = (
         "streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state "
@@ -36,7 +28,6 @@ class Settings(BaseSettings):
         "playlist-read-collaborative user-top-read"
     )
 
-    recommender_store_mode: Annotated[str, Ui("recommender")] = "memory_db_fallback"
     recommender_base_url: Annotated[str, Ui("recommender", tier="connection")] = (
         "http://127.0.0.1:18090"
     )

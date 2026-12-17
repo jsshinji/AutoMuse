@@ -40,8 +40,11 @@
 |---|---|---|---|
 | 1.0 | 2026-10-16 | `ccef674` | 初版 |
 | 1.1 | 2026-11-11 | `ccef674` 以降、未使用コード整理のコミット `8887f32` | 未使用コードの整理に伴う更新。①呼び出し元のないメソッド・関数・モデルの削除（`spotify_client.py` の検索・履歴系 6 メソッドほか）を反映 ②`app/infra/cache.py` の削除と、依存パッケージ `redis`（および `async-timeout`）の削除を反映 ③`backend/app/tests/` を廃止し、テストをリポジトリ直下の `test/` に統合（重複 3 ファイルを削除、4 ファイルを移設）したことを反映 |
+| 1.2 | 2026-12-17 | `8af8519` 以降の未コミットの変更 | 未使用の設定 7 項目の廃止に伴う更新。`Settings` からの削除、`RETIRED_KEYS` への追加、`.env.example` と設定エディタの文言の更新を反映 |
 
 版 1.1 では、上記の整理で変更されたファイルに限り、行数と記述を整理後の作業ツリーの内容に更新した。それ以外のファイルの行数は `ccef674` 時点の値のままである。また、「最終変更コミット」欄は版 1.0 作成時（`ccef674`）の値であり、未コミットである今回の整理は反映していない。本書で「基準コミット」というときは、版 1.1 で更新した箇所については整理後の作業ツリーを指す。
+
+版 1.2 では、未使用だった設定 7 項目（`APP_ENV`、`REDIS_URL`、`LLM_BASE_URL`、`SPOTIFY_ACCOUNTS_BASE_URL`、`SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET`、`RECOMMENDER_STORE_MODE`）を `Settings` から削除して廃止キーとしたことに伴い、該当する記述だけを更新した。行数は更新していない。
 
 ソースコードを変更した場合は、変更したファイルに対応する第 3 章と第 4 章の該当箇所を更新し、基準コミットと版数を改める。
 
@@ -143,7 +146,7 @@ API 層とサービス層は、下位のレイヤーから import されるこ�
 | TAN_recommender | 推薦候補の取得、フィードバックと効果データの送信、Spotify アクセストークンの取得 | `http://127.0.0.1:18090` |
 | TAN_tension | 運転者の緊張度（Fusion レベル等）の取得 | `http://127.0.0.1:18081` |
 | Spotify Web API | 再生状態の取得、再生・一時停止の指示、楽曲検索 | `https://api.spotify.com/v1` |
-| Redis | 接続設定（`REDIS_URL`）のみ存在し、これを読み取るコードはない。現行コードは Redis に接続しない | `redis://localhost:6379/0` |
+| Redis | 使用しない。接続設定 `REDIS_URL` も廃止キーである（古い `.env` に残っている場合は設定エディタが「廃止されたキー」として表示する） | ― |
 
 接続先ごとのエンドポイント、タイムアウト、障害時の挙動は 5.2 に示す。
 
@@ -1211,7 +1214,7 @@ playback_observation ─► coordinator.on_tick()  観測周期ごとに呼び�
 | 呼び出し元 | `main.py`（ログ初期化、設定読込み、オーナーリースの生成）、`infra/repositories/` の各リポジトリ（DB エンジン）、`migrations/env.py`（DB 接続先）、`services/playback_service.py`（冪等性ストア）、`services/decision_service.py` と `api/routes_player.py`（最新推薦結果ストア）、`api/routes_playback_observation.py`（リースの状態参照）、サービス層・API 層・アダプタの各所（`get_settings()`）、`infra/config_editor/`（設定定義と UI メタデータ） |
 | 永続化先 | `music_loop_owner_lease`（`owner_lease.py` のみ）。その他のファイルはプロセス内メモリにのみ保持する |
 | 外部通信 | PostgreSQL（`db.py` のエンジン経由。`owner_lease.py` が直接 SQL を発行する）。Redis への接続処理は持たない |
-| 主な設定 | `DATABASE_URL`（既定は localhost:5432 の `eos_music`）、`REDIS_URL`（既定 `redis://localhost:6379/0`。定義のみで、読み取るコードはない）、`LOOP_OWNER_LEASE_TTL_SEC`（既定 60 秒）、`LOOP_OWNER_LEASE_HEARTBEAT_SEC`（既定 10 秒）。全設定項目は第 6 章を参照 |
+| 主な設定 | `DATABASE_URL`（既定は localhost:5432 の `eos_music`）、`LOOP_OWNER_LEASE_TTL_SEC`（既定 60 秒）、`LOOP_OWNER_LEASE_HEARTBEAT_SEC`（既定 10 秒）。全設定項目は第 6 章を参照 |
 
 ##### 部品の構成
 
@@ -1335,7 +1338,7 @@ main.py 終了時 ────► OwnerLease.stop()       リース行を削除�
 | データ | 区分 | 保存先 | 備考 |
 |---|---|---|---|
 | DB 接続文字列（`DATABASE_URL`） | 認証情報（ユーザー名・パスワードを含み得る） | プロセス内メモリ（`Settings`）、`.env` | 本パッケージはログに出力しない |
-| Spotify アクセストークン、クライアントシークレット（`SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_SECRET`） | 認証情報 | プロセス内メモリ（`Settings`）、`.env` | 定義のみ。利用箇所は 4.8 を参照 |
+| Spotify アクセストークン（`SPOTIFY_TOKEN`） | 認証情報 | プロセス内メモリ（`Settings`）、`.env` | 利用箇所は 4.8 を参照 |
 | オーナー ID（ホスト名・PID・乱数） | 端末識別子（サーバーのホスト名） | `music_loop_owner_lease`、ログ、`/playback/observation/status` の応答 | リースの取得・待機時にログへ出力する |
 | ホスト名、PID | 端末識別子（サーバーのホスト名） | `music_loop_owner_lease` | |
 | 冪等キー | 一般情報（context_id、操作、楽曲 ID から成る） | プロセス内メモリ（最長 120 秒） | |
@@ -1480,7 +1483,7 @@ main.py 終了時 ────► OwnerLease.stop()       リース行を削除�
 | 呼び出し元 | `tools/settings_ui.py`（設定エディタの画面。`127.0.0.1` で待ち受ける）のみ。API サーバー（`main.py`）からは呼び出されない |
 | 永続化先 | `backend/.env`（編集対象）、`backend/.env.bak/`（バックアップ `YYYYMMDD-HHMMSS-ffffff.env` を最大 20 世代、監査記録 `audit.jsonl`）。DB には書き込まない |
 | 外部通信 | `preflight.py` のみ。PostgreSQL への TCP 接続と読取り専用の問合せ、TAN_recommender・TAN_tension・backend 自身への HTTP GET |
-| 主な設定 | 本パッケージ自体の設定項目はない。編集対象は `Settings`（4.5、第 6 章）と `TensionBridgeSettings`（4.9）の全 80 項目 |
+| 主な設定 | 本パッケージ自体の設定項目はない。編集対象は `Settings`（4.5、第 6 章）と `TensionBridgeSettings`（4.9）の全 73 項目 |
 
 ##### 保存処理の流れ
 
@@ -1504,7 +1507,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 
 | 区分 | 対象 | エディタでの扱い |
 |---|---|---|
-| `tier="secret"` | `SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_SECRET` | 現在値を画面に表示しない。入力欄は常に空で始まり、空のままなら変更しない。差分と監査記録では `********` に置き換える |
+| `tier="secret"` | `SPOTIFY_TOKEN` | 現在値を画面に表示しない。入力欄は常に空で始まり、空のままなら変更しない。差分と監査記録では `********` に置き換える |
 | `risk="high"` | `INTERVENTION_EXECUTE_ENABLED`、`OBSERVATION_INCLUDE_UNRECOMMENDED`、`TENSION_BRIDGE_DRY_RUN`（`INTERVENTION_OBSERVE_TAKEOVER` はロック対象） | 既定値（安全側）から外す変更は、明示的な確認がないと保存しない |
 | `locked` | `INTERVENTION_OBSERVE_TAKEOVER`（理由：プライバシーレビュー） | 変更を収集せず、保存時にも拒否する。不足キーの追記対象からも除く |
 
@@ -1569,7 +1572,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | 役割 | 設定クラスの定義から、編集可能な項目の一覧を組み立てる |
 | 主要な公開要素 | `SETTINGS_CLASSES`（`Settings`、`TensionBridgeSettings`）、`GROUP_ORDER`（9 グループ）、`RETIRED_KEYS`、`FieldSpec`（`key`、`is_secret`、`is_locked`、`coerce()`、`default_text()`）、`fields()`、`by_key()`、`by_name()`、`in_group()`、`format_value()` |
 | 処理概要 | 各設定クラスの項目から、型（bool／int／float／str）、Optional の有無、既定値、範囲（`ge`／`gt`／`le`／`lt`）、`Ui` メタデータ、再起動対象のプロセスを取り出す。`.env` のキーはフィールド名を大文字にしたものとする |
-| 主な判定規則 | ・同じ項目名が複数のクラスにある場合、または `Ui` メタデータがない項目がある場合は `RuntimeError` とする<br>・`SPOTIFY_REDIRECT_URI` は廃止キーとして扱い、不明キーとは区別する（現在は TAN_recommender 側の設定） |
+| 主な判定規則 | ・同じ項目名が複数のクラスにある場合、または `Ui` メタデータがない項目がある場合は `RuntimeError` とする<br>・`RETIRED_KEYS` に挙げたキー（`SPOTIFY_REDIRECT_URI` など 8 件）は廃止キーとして扱い、不明キーとは区別する |
 | 依存 | `infra.settings`、`infra.settings_meta`、`integrations.tension_config` |
 | 永続化／外部通信 | なし |
 
@@ -1597,7 +1600,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | 項目 | 内容 |
 |---|---|
 | 役割 | 設定エディタの英語・日本語・中国語の言語リソース |
-| 構成 | 3 ファイルとも同じキー構成で、文言は各 255 件。最上位のキーは `ui`（画面の文言 61 件）、`process`（プロセス名 3 件）、`group`（グループ名 9 件）、`preset`（プリセット名 5 件）、`rule`（第 3 段の警告文 7 件）、`lock`（ロック理由 1 件）、`retired`（廃止キーの説明 1 件）、`preflight`（デプロイ前チェックの文言 57 件）、`field`（全 80 項目の名称と注記 111 件） |
+| 構成 | 3 ファイルとも同じキー構成で、文言は各 249 件。最上位のキーは `ui`（画面の文言 61 件）、`process`（プロセス名 3 件）、`group`（グループ名 9 件）、`preset`（プリセット名 5 件）、`rule`（第 3 段の警告文 7 件）、`lock`（ロック理由 1 件）、`retired`（廃止キーの説明 3 件）、`preflight`（デプロイ前チェックの文言 57 件）、`field`（全 73 項目の名称と注記 103 件） |
 | 利用 | `i18n.py` が読み込む |
 | 備考 | プログラムの動作を決める値は含まない。表示用の文言とプレースホルダ（`{keys}` など）のみである |
 
@@ -1611,7 +1614,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 
 | データ | 区分 | 保存先 | 備考 |
 |---|---|---|---|
-| Spotify アクセストークン、クライアントシークレット（`SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_SECRET`） | 認証情報 | `backend/.env`、`backend/.env.bak/*.env`（平文のまま複製される） | 画面・差分・監査記録には表示しない（`********`） |
+| Spotify アクセストークン（`SPOTIFY_TOKEN`） | 認証情報 | `backend/.env`、`backend/.env.bak/*.env`（平文のまま複製される） | 画面・差分・監査記録には表示しない（`********`） |
 | DB 接続文字列（`DATABASE_URL`） | 認証情報（パスワードを含み得る） | `backend/.env`、`backend/.env.bak/*.env` | 差分・監査記録ではパスワード部分を `***` に置き換える。画面の入力欄には通常の文字列として表示される。デプロイ前チェックで DB への接続に使い、ユーザー名をメッセージに表示する |
 | 既定のドライバー ID（`SPOTIFY_DEFAULT_DRIVER_ID`） | 個人を識別し得る情報 | `backend/.env`、監査記録（変更時、マスクなし） | デプロイ前チェックで TAN_recommender への GET のクエリ文字列に付与し、画面に表示する |
 | driver context ファイルの内容 | 運転者の嗜好・状態の既定値 | 読取りのみ（`config/tension_driver_context.json`） | デプロイ前チェックで妥当性を確認し、`driver_id` のみを表示する |
@@ -1650,7 +1653,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 - トークンは `Authorization: Bearer <token>` ヘッダーとして Spotify Web API に送信する。
 - 再生状態の取得（`SpotifyPlayerStateClient`）は `driver_id` を指定せずにトークンを要求するため、常に `SPOTIFY_DEFAULT_DRIVER_ID` の運転者のトークンを使用する。
 - 楽曲検索のメソッド（`resolve_track()`）は TAN_recommender のトークンを使用せず、`SPOTIFY_TOKEN` のみを参照する。
-- `Settings` には `SPOTIFY_ACCOUNTS_BASE_URL`、`SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET` が定義されているが、本パッケージ（および `backend/app` 全体）から参照されない。
+- `SPOTIFY_ACCOUNTS_BASE_URL`、`SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET` は廃止キーである（Spotify OAuth は TAN_recommender 側で行い、これらは TAN_recommender の `.env` から読み込まれる）。古い `.env` に残っている場合は設定エディタが「廃止されたキー」として表示する。
 - 要求する OAuth スコープは `SPOTIFY_SCOPE`（既定：`streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-recently-played user-library-read playlist-read-private playlist-read-collaborative user-top-read`）として設定される。この値は `api/routes_player.py` の `GET /player/login` が TAN_recommender のログイン URL へリダイレクトする際に渡すもので、本パッケージは参照しない。
 
 ##### Spotify Web API 呼び出し一覧
@@ -2011,7 +2014,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | 永続化 | `.env` の更新。保存前の `.env` を `.env.bak/<日時>.env` に複製する（最新 20 件を保持）。変更履歴を `.env.bak/audit.jsonl` に追記する（機密項目の値は伏せ字、URL 中のパスワードはマスクして記録する）。いずれも `app/infra/config_editor/editor.py` の処理 |
 | 外部通信 | デプロイ前チェック実行時のみ：PostgreSQL（`alembic_version` の読取り）、TAN_recommender（`/v1/spotify/player-token` によるログイン状態の確認）、TAN_tension（`/healthz`）、backend（`/healthz`）。チェックは読取りのみで、起動・マイグレーション・複製等は行わない |
 | 依存 | `app.infra.config_editor`（`catalog`、`editor`、`preflight`、`env_file`、`i18n`、`presets`、`validation`） |
-| 備考 | 待受けは 127.0.0.1 のみで、`share=False` を指定する。機密項目（`SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_SECRET`）はパスワード欄で表示し、入力欄は常に空で始まる（空のまま保存すると現在値を維持する）。変更は対象プロセスの再起動後に反映される。詳細は 4.7 を参照 |
+| 備考 | 待受けは 127.0.0.1 のみで、`share=False` を指定する。機密項目（`SPOTIFY_TOKEN`）はパスワード欄で表示し、入力欄は常に空で始まる（空のまま保存すると現在値を維持する）。変更は対象プロセスの再起動後に反映される。詳細は 4.7 を参照 |
 
 ##### ③ `tools/mock_event_trigger_ui.py`（600 行）
 
@@ -2114,7 +2117,7 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | Fusion レベル、Fusion・AU・RRI の有効フラグ、AU の信頼度、データの経過時間、品質判定理由 | 生体由来データ | `fusion_coverage_probe.py` | `phase0_reports/` の JSONL・JSON・Markdown | 運転者 ID は記録しない。TAN_tension のセッション ID を記録する |
 | 感情・ストレス・疲労スコア、心拍数 | 生体由来データ（試験用の入力値または代替値） | `mock_event_trigger_ui.py`、`tension_bridge.py` | 保存しない。推薦依頼として送信する | ブリッジでは driver context ファイルの代替値（`fallback_current_state`）を用いる |
 | TAN_tension のセッション ID、シーケンス番号 | 計測セッションの識別子 | `tension_bridge.py`、`fusion_coverage_probe.py` | ログ、`context_id`、計測記録 | |
-| `.env` の内容（DB 接続文字列、`SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_SECRET` 等） | 認証情報・トークン | `settings_ui.py` | `.env`、`.env.bak/<日時>.env`（`.env` の完全な複製）、`.env.bak/audit.jsonl` | 画面では機密項目を表示しない。`audit.jsonl` と差分表示では機密項目の値を伏せ字にし、URL 中のパスワードをマスクする。バックアップには機密項目がそのまま含まれる |
+| `.env` の内容（DB 接続文字列、`SPOTIFY_TOKEN` 等） | 認証情報・トークン | `settings_ui.py` | `.env`、`.env.bak/<日時>.env`（`.env` の完全な複製）、`.env.bak/audit.jsonl` | 画面では機密項目を表示しない。`audit.jsonl` と差分表示では機密項目の値を伏せ字にし、URL 中のパスワードをマスクする。バックアップには機密項目がそのまま含まれる |
 | Spotify アクセストークン | 認証情報・トークン | `settings_ui.py`（デプロイ前チェック） | 保存しない | TAN_recommender の応答を受信するが、`available` の有無のみを判定に用いる |
 | `intervention_replay.py` の入力 | 合成データ | `intervention_replay.py` | 保存しない | 個人データ・認証情報は扱わない |
 
@@ -2175,8 +2178,8 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | 項目 | 内容 |
 |---|---|
 | 役割 | backend 本体（`Settings`）と TAN_tension ブリッジ（`TensionBridgeSettings`）が読む環境変数のひな形。運用時はこれを `backend/.env` に複製して編集する（設定エディタは `.env` がない場合に本ファイルから作成する） |
-| 内容 | 基本設定（アプリ名、API プレフィックス、DB 接続先、Redis 接続先（`REDIS_URL`。読み取るコードはない））、Spotify、TAN_recommender、TAN_tension ブリッジ、再生観測（Phase 1）、観測結果の転送（Phase 2）、継続介入ループ（Phase A〜C）、ループのオーナーリースの各設定と、その説明コメント |
-| 備考 | 機密項目（`SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_SECRET` 等）は空欄である。`DATABASE_URL` にはローカル開発用の例（`postgres:****@localhost:5432/eos_music`）が入っている。各項目は第 6 章を参照 |
+| 内容 | 基本設定（アプリ名、API プレフィックス、DB 接続先）、Spotify、TAN_recommender、TAN_tension ブリッジ、再生観測（Phase 1）、観測結果の転送（Phase 2）、継続介入ループ（Phase A〜C）、ループのオーナーリースの各設定と、その説明コメント |
+| 備考 | 機密項目（`SPOTIFY_TOKEN`）は空欄である。`DATABASE_URL` にはローカル開発用の例（`postgres:****@localhost:5432/eos_music`）が入っている。各項目は第 6 章を参照 |
 
 ##### ④ `README.md`（332 行）
 
@@ -2261,7 +2264,6 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | PostgreSQL | 業務データの読み書き（推薦スナップショット、フィードバック、再生観測、介入セッション、オーナーリース） | `app/infra/db.py`（`get_engine()`）、`app/infra/repositories/*.py`、`app/infra/owner_lease.py` | SQLAlchemy `AsyncEngine`＋asyncpg。接続先 `DATABASE_URL`（既定 `postgresql+asyncpg://postgres:****@localhost:5432/eos_music`）。`pool_pre_ping=True` でプール接続を使用前に確認する | 明示的な設定なし（ドライバ既定）。リトライなし | 各リポジトリはほとんどの読み書きで例外を捕捉し、WARNING ログを出力して空結果・未保存として処理を継続する（推薦応答や観測ループは止めない）。オーナーリースは取得失敗時に待機状態を保ち `LOOP_OWNER_LEASE_HEARTBEAT_SEC`（既定 10 秒）ごとに再試行する。更新失敗が `LOOP_OWNER_LEASE_TTL_SEC`（既定 60 秒）続くと保持を放棄し、バックグラウンドループを停止する |
 | PostgreSQL（マイグレーション） | スキーマの作成・変更 | `migrations/env.py` | SQLAlchemy `create_async_engine`（`NullPool`）＋asyncpg。接続先 `DATABASE_URL` | 明示的な設定なし。リトライなし | 例外を捕捉せず、`alembic` コマンドが異常終了する |
 | PostgreSQL（設定エディタの事前確認） | DB への到達確認と、適用済みリビジョンの読取り | `app/infra/config_editor/preflight.py`（`check_database()`） | TCP 接続確認（`socket.create_connection`）の後、`asyncpg.connect()` で `alembic_version` を読む | 2.0 秒（`DEFAULT_TIMEOUT_SEC`）。リトライなし | 結果を確認項目（error／warning）として設定エディタに表示する。例外は画面に送出しない |
-| Redis | なし（接続設定のみ） | なし（設定 `REDIS_URL` が `app/infra/settings.py` に定義されているのみ。既定 `redis://localhost:6379/0`） | ― | ― | Redis クライアントを生成するコードおよび依存パッケージ `redis` はなく、`REDIS_URL` を読み取るコードもないため、Redis への接続は発生しない |
 | TAN_recommender：推薦 | 推薦候補の取得（`/decide` の処理、介入中の再推薦） | `app/services/music_recommender_client.py`（`decide()`）。呼び出し元 `services/decision_service.py`、`services/intervention/rerecommender.py` | HTTP `POST {RECOMMENDER_BASE_URL}/v1/recommendations/decide`（既定 `http://127.0.0.1:18090`） | `RECOMMENDER_TIMEOUT_MS`（既定 3,000 ms）。再推薦時はさらに `INTERVENTION_RERECOMMEND_TIMEOUT_MS`（既定 10,000 ms）の上限を `asyncio.wait_for` で掛ける。リトライなし | WARNING ログを出力して例外を送出する。`decision_service` は推薦候補なし・`degraded` として応答を返す（推薦状態は `timeout` または `error`）。再推薦は失敗しても既存の候補キューで曲の切替を続行する |
 | TAN_recommender：フィードバック | 行動フィードバックの転送 | `music_recommender_client.py`（`ingest_feedback()`）。呼び出し元 `services/feedback_engine.py` | HTTP `POST {RECOMMENDER_BASE_URL}/v1/recommendations/feedback` | `RECOMMENDER_TIMEOUT_MS`（既定 3,000 ms）。リトライなし | `ObservationService` が例外を捕捉して WARNING ログを出力し、`/observation/ingest` は `accepted` を返す（ローカルの `music_feedback_event` への保存は転送前に完了している） |
 | TAN_recommender：効果測定結果 | 再生ごとの効果測定結果の送信 | `music_recommender_client.py`（`ingest_effect_outcome()`）。呼び出し元 `services/playback_observation/forwarder.py` | HTTP `POST {RECOMMENDER_BASE_URL}/v1/recommendations/effect-outcome` | `RECOMMENDER_TIMEOUT_MS`（既定 3,000 ms）。即時リトライはしないが、`OBSERVATION_FORWARD_INTERVAL_SEC`（既定 60 秒）ごとの送信処理で未送信行（最大 `OBSERVATION_FORWARD_BATCH_SIZE`＝20 件）を再送し、`OBSERVATION_FORWARD_MAX_ATTEMPTS`（既定 5 回）で断念する | 行を未送信のまま残し、試行回数と `forward_error` を `music_playback_outcome` に記録する。送信処理全体の例外は WARNING ログを出して次周期に持ち越す |
@@ -2291,7 +2293,6 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 |---|---|---|---|---|
 | Spotify Web Playback SDK（`https://sdk.scdn.co/spotify-player.js`） | ブラウザ上の再生デバイス | `app/static/player_test.html` | ブラウザがスクリプトを読み込み、`GET /player/token` で得たアクセストークンを SDK に渡す | バックエンドのプロセスからの通信ではない |
 
-- `LLM_BASE_URL`、`SPOTIFY_ACCOUNTS_BASE_URL` は `Settings` に定義されているが、`backend/app` から参照されず、これらへの通信は発生しない。
 - `httpx` は要求ごとに INFO レベルで「メソッド・URL（クエリを含む）・ステータス」をログに出力する。`app/main.py` はルートロガーを INFO に設定するため、上記の要求 URL（`driver_id`、`device_id`、検索語を含むもの）が API サーバーのログに記録される。要求ヘッダー（`Authorization`）は出力されない。
 
 ---
@@ -2333,20 +2334,15 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | 環境変数名 | 型 | 既定値 | 用途 | 機密区分 | 変更時の影響 |
 |---|---|---|---|---|---|
 | `APP_NAME` | str | `EOS Music PoC API` | FastAPI アプリケーションのタイトル（OpenAPI 文書に表示） | 一般 | 表示名のみが変わる。エディタ：非表示（internal） |
-| `APP_ENV` | str | `local` | 実行環境名 | 一般 | 参照箇所なし。動作は変わらない |
 | `API_PREFIX` | str | `/poc/music` | 全 API ルーターのパスの接頭辞 | 一般 | すべてのエンドポイントの URL が変わる。呼出し側（TAN_tension bridge、画面、テスト用ページ）の設定も合わせる必要がある |
 | `DATABASE_URL` | str | `postgresql+asyncpg://postgres:****@localhost:5432/eos_music`（パスワード部分は本書では伏せる） | PostgreSQL の接続文字列（asyncpg 形式）。アプリケーションと Alembic マイグレーション（`migrations/env.py`）の両方が使う | 機密 | 接続先 DB が変わる。マイグレーションの適用先も変わる。ユーザー名・パスワードを含むため取扱いに注意する |
-| `REDIS_URL` | str | `redis://localhost:6379/0` | Redis の接続先 | 注意 | この設定を読み取るコードがないため（`app/infra/cache.py` は削除済み）、現行では動作に影響しない。パスワードを含める場合は機密として扱う |
 
 ### 6.3 Spotify（`spotify`）
 
 | 環境変数名 | 型 | 既定値 | 用途 | 機密区分 | 変更時の影響 |
 |---|---|---|---|---|---|
 | `SPOTIFY_BASE_URL` | str | `https://api.spotify.com/v1` | Spotify Web API のベース URL（`adapters/spotify_client.py` が楽曲検索、再生状態の取得、再生・一時停止の指示に使う） | 注意 | Spotify API の呼出し先が変わる |
-| `SPOTIFY_ACCOUNTS_BASE_URL` | str | `https://accounts.spotify.com` | Spotify アカウント API のベース URL | 注意 | 参照箇所なし。動作は変わらない |
 | `SPOTIFY_TOKEN` | str \| None | なし（`None`） | 固定の Spotify アクセストークン。設定されている場合、Spotify API 呼出しとプレーヤー用トークンに使う | 機密 | 設定すると、運転者ごとのログインによらずこのトークンで Spotify にアクセスする。エディタ：機密（値を表示しない） |
-| `SPOTIFY_CLIENT_ID` | str \| None | なし（`None`） | Spotify アプリケーションのクライアント ID | 注意 | 参照箇所なし。OAuth は TAN_recommender 側で行う |
-| `SPOTIFY_CLIENT_SECRET` | str \| None | なし（`None`） | Spotify アプリケーションのクライアントシークレット | 機密 | 参照箇所なし。エディタ：機密（値を表示しない） |
 | `SPOTIFY_DEFAULT_DRIVER_ID` | str | `driver_001` | `driver_id` を指定しない API 呼出し、再生観測ループ、介入状態の参照で使う運転者 ID | 注意 | 観測・介入の対象となる運転者が変わる。driver context ファイルの `driver_id` と一致させる必要がある（4.7 のデプロイ前チェックで確認） |
 | `SPOTIFY_SCOPE` | str | 下記の注を参照 | Spotify ログイン時に要求する OAuth スコープ（`/player/login` が TAN_recommender のログイン URL に付与する） | 一般 | 要求する権限が変わる。変更後は再ログインが必要になる |
 
@@ -2356,8 +2352,6 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 
 | 環境変数名 | 型 | 既定値 | 用途 | 機密区分 | 変更時の影響 |
 |---|---|---|---|---|---|
-| `LLM_BASE_URL` | str \| None | なし（`None`） | LLM サービスのベース URL | 注意 | 参照箇所なし。動作は変わらない |
-| `RECOMMENDER_STORE_MODE` | str | `memory_db_fallback` | 推薦ストアのモード | 一般 | 参照箇所なし。動作は変わらない |
 | `RECOMMENDER_BASE_URL` | str | `http://127.0.0.1:18090` | TAN_recommender のベース URL。推薦判定、フィードバック送信、Spotify ログイン・プレーヤー用トークンの取得、観測結果の送信に使う | 注意 | 推薦・Spotify 認証の連携先が変わる |
 | `RECOMMENDER_TIMEOUT_MS` | int | `3000` | TAN_recommender 呼出しのタイムアウト（ミリ秒） | 一般 | 短くすると推薦やトークン取得が失敗しやすくなり、長くすると障害時の応答が遅くなる |
 | `AUTO_OBSERVATION_ENABLED` | bool | `false` | テスト用プレーヤー画面（`player_test.html`）が 30 秒／120 秒の再生観測を自動で送信するかどうか。`/player/config` で画面に渡す | 一般 | 画面の動作のみが変わる。介入ループとは無関係 |
@@ -2466,8 +2460,8 @@ settings_ui ──► editor.load()              .env を読む（無ければ .
 | `Settings` にあり `.env.example` にないキー | なし（70 項目すべてを記載している） |
 | `.env.example` にあり `Settings` にないキー | 10 項目。いずれも `TensionBridgeSettings`（`app/integrations/tension_config.py`）が同じ `.env` から読み込む項目である（下表） |
 | 重複キー | なし |
-| 既定値との差異 | `.env.example` の値はコード上の既定値と一致する。ただし `LLM_BASE_URL`、`SPOTIFY_TOKEN`、`SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET` は `.env.example` では空文字で記載されており、読み込むと `None` ではなく空文字になる（参照側は空文字を未設定と同じに扱う） |
-| 廃止キー | `SPOTIFY_REDIRECT_URI` は現在どの設定クラスも読まない（Spotify OAuth は TAN_recommender 側で行う）。`.env.example` には記載されていない |
+| 既定値との差異 | `.env.example` の値はコード上の既定値と一致する。ただし `SPOTIFY_TOKEN` は `.env.example` では空文字で記載されており、読み込むと `None` ではなく空文字になる（参照側は空文字を未設定と同じに扱う） |
+| 廃止キー | `SPOTIFY_REDIRECT_URI`、`SPOTIFY_ACCOUNTS_BASE_URL`、`SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET` は現在どの設定クラスも読まない（Spotify OAuth は TAN_recommender 側で行う）。`APP_ENV`、`REDIS_URL`、`LLM_BASE_URL`、`RECOMMENDER_STORE_MODE` は初期の版で定義されたまま一度も読まれていなかった。いずれも `.env.example` には記載されていない |
 
 `.env.example` に記載され、`TensionBridgeSettings` が定義する項目（詳細は 4.9 を参照）：
 
@@ -2572,9 +2566,9 @@ Spotify のユーザープロフィール（`GET /me`）は呼び出していな
 | Spotify アクセストークンの保存 | DB にもファイルにも保存しない |
 | Spotify アクセストークンの外部への提供 | `GET /poc/music/player/token` は、ブラウザの検証画面（Spotify Web Playback SDK）で使うため、アクセストークンを応答本文で返す。この API にも認証はない |
 | Spotify の権限範囲（scope） | 設定 `SPOTIFY_SCOPE` の既定値は `streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state user-read-recently-played user-library-read playlist-read-private playlist-read-collaborative user-top-read`。ログイン時（`GET /player/login`）に TAN_recommender へ渡す。バックエンドが実際に呼び出すのは、再生状態の取得、再生・一時停止、楽曲検索のみである（4.8） |
-| 使用していない認証設定 | `SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET`、`SPOTIFY_ACCOUNTS_BASE_URL` は設定項目として定義されているが、コードからは参照されない |
+| 廃止した認証設定 | `SPOTIFY_CLIENT_ID`、`SPOTIFY_CLIENT_SECRET`、`SPOTIFY_ACCOUNTS_BASE_URL` は廃止キーであり、TAN_recommender の `.env` に設定する |
 | DB 接続情報 | `DATABASE_URL` で指定する。コード上の既定値と `.env.example` には、ローカル開発用の既定の資格情報が含まれる。`alembic.ini` にも同じ値があるが、`migrations/env.py` は `DATABASE_URL` を使う |
-| 設定エディタでの扱い | `SPOTIFY_TOKEN` と `SPOTIFY_CLIENT_SECRET` は入力欄を常に空で表示し、差分と監査記録ではマスクする。`DATABASE_URL` は入力欄に平文で表示する（差分と監査記録ではパスワード部分をマスクする）。設定エディタは 127.0.0.1 でのみ待ち受ける |
+| 設定エディタでの扱い | `SPOTIFY_TOKEN` は入力欄を常に空で表示し、差分と監査記録ではマスクする。`DATABASE_URL` は入力欄に平文で表示する（差分と監査記録ではパスワード部分をマスクする）。設定エディタは 127.0.0.1 でのみ待ち受ける |
 | `.env.example` | 実際の機密値は含まない（トークン等の欄は空） |
 
 ### 7.5 データの取扱いに関わる設定
@@ -2775,7 +2769,7 @@ MPL-2.0 では一般に、対象ファイルを頒布する場合に当該ファ
 
 - Spotify Web API の利用は、Spotify Developer Terms および Spotify Developer Policy に従う。納品時点で有効な版を確認する必要がある。
 - 本 PoC は再生制御エンドポイント（`PUT /me/player/play`、`PUT /me/player/pause`）を使用する。Spotify の API リファレンス上、これらは Spotify Premium のユーザーアカウントでのみ利用可能とされており、本 PoC は運転者の Spotify アカウントが Premium であることを前提とする。
-- アクセストークンは backend が直接取得するのではなく、`backend/app/adapters/recommender_spotify_token_client.py` が `TAN_recommender` の `/v1/spotify/player-token` から取得する。Spotify のユーザー認可（OAuth）は `TAN_recommender` 側が担当する。なお、設定 `SPOTIFY_ACCOUNTS_BASE_URL` は定義されているが、基準コミット時点で `backend/app/` 内に参照箇所はない（設定エディタの項目としてのみ存在する）。
+- アクセストークンは backend が直接取得するのではなく、`backend/app/adapters/recommender_spotify_token_client.py` が `TAN_recommender` の `/v1/spotify/player-token` から取得する。Spotify のユーザー認可（OAuth）は `TAN_recommender` 側が担当する。このため `SPOTIFY_ACCOUNTS_BASE_URL` は廃止キーとし、backend の設定には含めない。
 
 #### (2) 同一プロジェクト内のサービス（第三者サービスではない）
 

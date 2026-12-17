@@ -98,7 +98,9 @@
     "privacy_review": "Locked until the privacy review is complete"
   },
   "retired": {
-    "spotify_oauth_in_recommender": "Spotify OAuth is handled by TAN_recommender; the redirect URI that must match the Spotify dashboard is SPOTIFY_REDIRECT_URI in its .env."
+    "spotify_oauth_in_recommender": "Spotify OAuth is handled by TAN_recommender; the redirect URI that must match the Spotify dashboard is SPOTIFY_REDIRECT_URI in its .env.",
+    "never_read": "Defined in an early version but never read by any code.",
+    "spotify_credentials_in_recommender": "Spotify OAuth is handled by TAN_recommender; the client ID, client secret and accounts URL are read from its .env."
   },
   "preflight": {
     "title": "Deployment check (outside .env)",
@@ -169,7 +171,6 @@
   },
   "field": {
     "app_name": {"label": "Application name"},
-    "app_env": {"label": "Environment name"},
     "api_prefix": {
       "label": "API path prefix",
       "note": "Changing it moves every endpoint and the URLs used by player_test.html."
@@ -178,22 +179,13 @@
       "label": "Database URL",
       "note": "PostgreSQL connection string in asyncpg form. After changing it, check which database the migrations target."
     },
-    "redis_url": {"label": "Redis URL"},
-    "llm_base_url": {"label": "LLM service base URL"},
     "spotify_base_url": {"label": "Spotify Web API base URL"},
-    "spotify_accounts_base_url": {"label": "Spotify accounts API base URL"},
     "spotify_token": {"label": "Spotify access token (static)"},
-    "spotify_client_id": {"label": "Spotify client ID"},
-    "spotify_client_secret": {"label": "Spotify client secret"},
     "spotify_default_driver_id": {
       "label": "Default driver ID",
       "note": "Used by API calls that give no driver_id, and by the observation and intervention loops."
     },
     "spotify_scope": {"label": "Spotify OAuth scope"},
-    "recommender_store_mode": {
-      "label": "Recommendation store mode",
-      "note": "memory_db_fallback: memory first, then the database."
-    },
     "recommender_base_url": {"label": "Recommender service (TAN_recommender) base URL"},
     "recommender_timeout_ms": {"label": "Recommender service timeout (ms)"},
     "auto_observation_enabled": {

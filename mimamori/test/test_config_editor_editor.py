@@ -55,12 +55,12 @@ class TestCollectChanges:
 
     def test_surrounding_whitespace_is_not_a_change(self, env_path: Path) -> None:
         snapshot = editor.load(env_path)
-        widgets = _widgets(snapshot, APP_ENV="  local ")
+        widgets = _widgets(snapshot, APP_NAME="  EOS Music PoC API ")
         assert editor.collect_changes(snapshot, widgets) == {}
 
     def test_absent_key_left_at_its_default_is_not_written(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=dev\n", encoding="utf-8")
+        path.write_text("APP_NAME=dev\n", encoding="utf-8")
         snapshot = editor.load(path)
         widgets = _widgets(snapshot)
         assert widgets["INTERVENTION_CALM_DOWN_LOW"] == "1.0"
@@ -73,16 +73,16 @@ class TestCollectChanges:
 
     def test_secret_empty_keeps_value_filled_sets_it_clear_empties_it(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("SPOTIFY_CLIENT_SECRET=old-secret\n", encoding="utf-8")
+        path.write_text("SPOTIFY_TOKEN=old-secret\n", encoding="utf-8")
         snapshot = editor.load(path)
         widgets = _widgets(snapshot)
-        assert widgets["SPOTIFY_CLIENT_SECRET"] == ""  # never echoed back
+        assert widgets["SPOTIFY_TOKEN"] == ""  # never echoed back
         assert editor.collect_changes(snapshot, widgets) == {}
-        assert editor.collect_changes(
-            snapshot, _widgets(snapshot, SPOTIFY_CLIENT_SECRET="new")
-        ) == {"SPOTIFY_CLIENT_SECRET": "new"}
-        assert editor.collect_changes(snapshot, widgets, {"SPOTIFY_CLIENT_SECRET": True}) == {
-            "SPOTIFY_CLIENT_SECRET": ""
+        assert editor.collect_changes(snapshot, _widgets(snapshot, SPOTIFY_TOKEN="new")) == {
+            "SPOTIFY_TOKEN": "new"
+        }
+        assert editor.collect_changes(snapshot, widgets, {"SPOTIFY_TOKEN": True}) == {
+            "SPOTIFY_TOKEN": ""
         }
 
     def test_clearing_an_unset_secret_is_not_a_change(self, env_path: Path) -> None:
@@ -106,7 +106,7 @@ class TestSave:
         snapshot = editor.load(env_path)
         result = _save(
             snapshot,
-            {"PLAYBACK_OBSERVATION_ENABLED": "true", "SPOTIFY_CLIENT_SECRET": "s3cret"},
+            {"PLAYBACK_OBSERVATION_ENABLED": "true", "SPOTIFY_TOKEN": "s3cret"},
             confirmed=False,
         )
         assert editor.load(env_path).values()["PLAYBACK_OBSERVATION_ENABLED"] == "true"
@@ -117,7 +117,7 @@ class TestSave:
         audit = (env_path.parent / ".env.bak" / "audit.jsonl").read_text(encoding="utf-8")
         record = json.loads(audit.splitlines()[-1])
         assert record["changes"]["PLAYBACK_OBSERVATION_ENABLED"] == {"old": "false", "new": "true"}
-        assert record["changes"]["SPOTIFY_CLIENT_SECRET"]["new"] == editor.REDACTED
+        assert record["changes"]["SPOTIFY_TOKEN"]["new"] == editor.REDACTED
         assert "s3cret" not in audit
 
     def test_no_changes_writes_nothing(self, env_path: Path) -> None:
@@ -129,10 +129,10 @@ class TestSave:
 
     def test_refuses_when_the_file_changed_after_loading(self, env_path: Path) -> None:
         snapshot = editor.load(env_path)
-        env_path.write_text("APP_ENV=hand-edited\n", encoding="utf-8")
+        env_path.write_text("APP_NAME=hand-edited\n", encoding="utf-8")
         with pytest.raises(editor.ConcurrentModificationError):
-            _save(snapshot, {"APP_ENV": "dev"}, confirmed=False)
-        assert env_path.read_text(encoding="utf-8") == "APP_ENV=hand-edited\n"
+            _save(snapshot, {"APP_NAME": "dev"}, confirmed=False)
+        assert env_path.read_text(encoding="utf-8") == "APP_NAME=hand-edited\n"
 
     def test_refuses_locked_fields(self, env_path: Path) -> None:
         with pytest.raises(editor.LockedFieldError):
@@ -165,32 +165,32 @@ class TestSave:
         path = tmp_path / ".env"
         # Someone set it by hand; the editor warns but must not "fix" it.
         path.write_text(
-            "INTERVENTION_OBSERVE_TAKEOVER = True  # hand edit\nAPP_ENV=local\n",
+            "INTERVENTION_OBSERVE_TAKEOVER = True  # hand edit\nAPP_NAME=local\n",
             encoding="utf-8",
         )
         snapshot = editor.load(path)
-        widgets = _widgets(snapshot, INTERVENTION_OBSERVE_TAKEOVER=False, APP_ENV="dev")
+        widgets = _widgets(snapshot, INTERVENTION_OBSERVE_TAKEOVER=False, APP_NAME="dev")
         changes = editor.collect_changes(snapshot, widgets)
-        assert changes == {"APP_ENV": "dev"}
+        assert changes == {"APP_NAME": "dev"}
         assert "takeover_enabled" in {
             issue.code for issue in editor.check(snapshot, changes).issues
         }
         _save(snapshot, changes, confirmed=False)
         assert path.read_text(encoding="utf-8") == (
-            "INTERVENTION_OBSERVE_TAKEOVER = True  # hand edit\nAPP_ENV=dev\n"
+            "INTERVENTION_OBSERVE_TAKEOVER = True  # hand edit\nAPP_NAME=dev\n"
         )
 
     def test_absent_locked_key_is_not_inserted(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=local\n", encoding="utf-8")
+        path.write_text("APP_NAME=local\n", encoding="utf-8")
         snapshot = editor.load(path)
-        _save(snapshot, {"APP_ENV": "dev"}, confirmed=False)
+        _save(snapshot, {"APP_NAME": "dev"}, confirmed=False)
         assert "INTERVENTION_OBSERVE_TAKEOVER" not in path.read_text(encoding="utf-8")
 
     def test_old_backups_are_pruned(self, env_path: Path) -> None:
         for index in range(4):
             snapshot = editor.load(env_path)
-            _save(snapshot, {"APP_ENV": f"env{index}"}, confirmed=False, keep=2)
+            _save(snapshot, {"APP_NAME": f"env{index}"}, confirmed=False, keep=2)
         assert len(list((env_path.parent / ".env.bak").glob("*.env"))) == 2
 
     def test_restart_targets_follow_the_reading_process(self, env_path: Path) -> None:
@@ -206,7 +206,7 @@ class TestDiff:
     def test_secrets_and_url_passwords_are_masked(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
         path.write_text(
-            "SPOTIFY_CLIENT_SECRET=old-secret\n"
+            "SPOTIFY_TOKEN=old-secret\n"
             "DATABASE_URL=postgresql+asyncpg://user:dbpass@localhost:5432/db\n",
             encoding="utf-8",
         )
@@ -214,14 +214,14 @@ class TestDiff:
         text = editor.diff(
             snapshot,
             {
-                "SPOTIFY_CLIENT_SECRET": "new-secret",
+                "SPOTIFY_TOKEN": "new-secret",
                 "DATABASE_URL": "postgresql+asyncpg://user:newpass@localhost:5432/db",
             },
             _EXAMPLE,
         )
         for secret in ("old-secret", "new-secret", "dbpass", "newpass"):
             assert secret not in text
-        assert f"+SPOTIFY_CLIENT_SECRET={editor.REDACTED} (updated)" in text
+        assert f"+SPOTIFY_TOKEN={editor.REDACTED} (updated)" in text
 
     def test_no_changes_no_diff(self, env_path: Path) -> None:
         assert editor.diff(editor.load(env_path), {}, _EXAMPLE) == ""
@@ -233,30 +233,35 @@ class TestFindings:
         path.write_text(
             "INTERVENTION_EXECUTE_ENABLE=true\n"
             "SOMETHING_ELSE=1\n"
-            "APP_ENV=a\n"
-            "APP_ENV=b\n"
+            "APP_NAME=a\n"
+            "APP_NAME=b\n"
             "not a binding\n",
             encoding="utf-8",
         )
-        found = editor.findings(editor.load(path), environ={"redis_url": "x", "PATH": "y"})
+        found = editor.findings(editor.load(path), environ={"api_prefix": "x", "PATH": "y"})
         assert found.unknown_keys == (
             ("INTERVENTION_EXECUTE_ENABLE", "INTERVENTION_EXECUTE_ENABLED"),
             ("SOMETHING_ELSE", None),
         )
-        assert found.duplicate_keys == ("APP_ENV",)
+        assert found.duplicate_keys == ("APP_NAME",)
         assert found.error_lines == (5,)
-        assert found.env_overrides == ("REDIS_URL",)
+        assert found.env_overrides == ("API_PREFIX",)
 
     def test_retired_keys_are_reported_apart_from_unknown_ones(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("SPOTIFY_REDIRECT_URI=http://127.0.0.1:18080/cb\n", encoding="utf-8")
+        path.write_text(
+            "SPOTIFY_REDIRECT_URI=http://127.0.0.1:18080/cb\n"
+            "SPOTIFY_CLIENT_ID=abc\n"
+            "REDIS_URL=redis://localhost:6379/0\n",
+            encoding="utf-8",
+        )
         found = editor.findings(editor.load(path), environ={})
-        assert found.retired_keys == ("SPOTIFY_REDIRECT_URI",)
+        assert found.retired_keys == ("SPOTIFY_REDIRECT_URI", "SPOTIFY_CLIENT_ID", "REDIS_URL")
         assert found.unknown_keys == ()
 
     def test_values_the_backend_would_expand_are_reported(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_NAME=${USER} app\nAPP_ENV=$plain\n", encoding="utf-8")
+        path.write_text("APP_NAME=${USER} app\nAPI_PREFIX=$plain\n", encoding="utf-8")
         assert editor.findings(editor.load(path), environ={}).expanded_keys == ("APP_NAME",)
 
     def test_the_example_has_no_findings(self, env_path: Path) -> None:
@@ -291,10 +296,10 @@ class TestFromScratch:
     def test_first_save_writes_the_whole_example_plus_the_change(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
         snapshot = editor.load(path, _EXAMPLE)
-        result = _save(snapshot, {"SPOTIFY_CLIENT_ID": "abc"}, confirmed=False)
+        result = _save(snapshot, {"SPOTIFY_TOKEN": "abc"}, confirmed=False)
 
         assert result.created and result.backup is None
-        expected = read_text(_EXAMPLE).replace("SPOTIFY_CLIENT_ID=", "SPOTIFY_CLIENT_ID=abc", 1)
+        expected = read_text(_EXAMPLE).replace("SPOTIFY_TOKEN=", "SPOTIFY_TOKEN=abc", 1)
         assert read_text(path) == expected
         # Every process reads a new file for the first time.
         assert set(result.restart) == {"backend", "tension_bridge", "fusion_probe"}
@@ -314,24 +319,24 @@ class TestFromScratch:
 
     def test_diff_of_a_new_file_is_against_the_template(self, tmp_path: Path) -> None:
         snapshot = editor.load(tmp_path / ".env", _EXAMPLE)
-        text = editor.diff(snapshot, {"APP_ENV": "prod"}, _EXAMPLE)
+        text = editor.diff(snapshot, {"APP_NAME": "prod"}, _EXAMPLE)
         assert ".env.example (template)" in text
-        assert "-APP_ENV=local" in text and "+APP_ENV=prod" in text
+        assert "-APP_NAME=EOS Music PoC API" in text and "+APP_NAME=prod" in text
         assert text.count("\n+") == 2  # the header and the one changed line
 
     def test_old_file_reports_what_it_lacks(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=old\nINTERVENTION_OBSERVE_TAKEOVER\n", encoding="utf-8")
+        path.write_text("APP_NAME=old\nINTERVENTION_OBSERVE_TAKEOVER\n", encoding="utf-8")
         snapshot = editor.load(path)
         missing = editor.missing_keys(snapshot)
-        assert "APP_ENV" not in missing and "DATABASE_URL" in missing
+        assert "APP_NAME" not in missing and "DATABASE_URL" in missing
         # Locked keys are never written, so they are not offered either.
         assert "INTERVENTION_OBSERVE_TAKEOVER" not in missing
         assert editor.findings(snapshot, environ={}).missing_keys == missing
 
     def test_fill_writes_the_values_already_in_effect(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=old\nSPOTIFY_CLIENT_SECRET=s3cret\n", encoding="utf-8")
+        path.write_text("APP_NAME=old\n", encoding="utf-8")
         snapshot = editor.load(path)
         result = _save(
             snapshot, {"RECOMMENDER_BASE_URL": "http://r:1"}, confirmed=False, fill_missing=True
@@ -340,8 +345,7 @@ class TestFromScratch:
         after = editor.load(path)
         assert editor.missing_keys(after) == ()
         values = after.values()
-        assert values["APP_ENV"] == "old"
-        assert values["SPOTIFY_CLIENT_SECRET"] == "s3cret"
+        assert values["APP_NAME"] == "old"
         assert values["RECOMMENDER_BASE_URL"] == "http://r:1"
         assert (
             values["DATABASE_URL"]
@@ -367,7 +371,7 @@ class TestFromScratch:
 
         expected = as_text({**snapshot.values(), "RECOMMENDER_BASE_URL": "http://r:1"})
         # Unset optional strings are written empty, as .env.example does.
-        expected.update(spotify_token="", spotify_client_id="", llm_base_url="")
+        expected.update(spotify_token="")
         assert as_text(values) == expected
         # Only the real change needs a restart; the fill-ins are recorded.
         assert result.restart == ("backend",)
@@ -383,20 +387,20 @@ class TestFromScratch:
         from app.integrations.tension_config import TensionBridgeSettings
 
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=old\n", encoding="utf-8")
+        path.write_text("APP_NAME=old\n", encoding="utf-8")
         _save(editor.load(path), {}, confirmed=False, fill_missing=True)
         Settings(_env_file=str(path))  # type: ignore[call-arg]
         TensionBridgeSettings(_env_file=str(path))  # type: ignore[call-arg]
 
     def test_fill_alone_is_a_save(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=old\n", encoding="utf-8")
+        path.write_text("APP_NAME=old\n", encoding="utf-8")
         result = _save(editor.load(path), {}, confirmed=False, fill_missing=True)
         assert result.filled and result.restart == () and result.backup is not None
 
     def test_fill_follows_the_example_layout(self, tmp_path: Path) -> None:
         path = tmp_path / ".env"
-        path.write_text("APP_ENV=old\n", encoding="utf-8")
+        path.write_text("APP_NAME=old\n", encoding="utf-8")
         _save(editor.load(path), {}, confirmed=False, fill_missing=True)
         keys = list(editor.load(path).values())
         example_keys = [key for key in editor.load(_EXAMPLE).values() if key in keys]

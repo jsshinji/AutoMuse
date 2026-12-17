@@ -141,12 +141,12 @@ def test_save_needs_confirmation_for_execute_then_writes(demo: Any, env_path: Pa
 
 def test_save_refuses_after_an_outside_edit(demo: Any, env_path: Path) -> None:
     snapshot = editor.load(env_path)
-    env_path.write_text("APP_ENV=hand\n", encoding="utf-8")
+    env_path.write_text("APP_NAME=hand\n", encoding="utf-8")
     outputs = _fn(demo, "on_save").fn(
-        snapshot, "en", False, False, *_form(demo, snapshot, APP_ENV="x")
+        snapshot, "en", False, False, *_form(demo, snapshot, APP_NAME="x")
     )
     assert "changed outside the editor" in _markdown(outputs)
-    assert env_path.read_text(encoding="utf-8") == "APP_ENV=hand\n"
+    assert env_path.read_text(encoding="utf-8") == "APP_NAME=hand\n"
 
 
 def test_locked_field_is_rendered_read_only(demo: Any) -> None:
@@ -162,7 +162,7 @@ def test_secrets_are_password_boxes(demo: Any) -> None:
     secret_boxes = [
         block for block in demo.blocks.values() if getattr(block, "type", None) == "password"
     ]
-    assert len(secret_boxes) == 2
+    assert len(secret_boxes) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -178,7 +178,7 @@ def test_a_missing_file_is_created_complete_by_a_plain_save(tmp_path: Path) -> N
     assert outputs[-1]["visible"] is False  # nothing to fill in a new file
 
     snapshot = editor.load(env_path, _EXAMPLE)
-    form = _form(demo, snapshot, APP_ENV="prod")
+    form = _form(demo, snapshot, APP_NAME="prod")
     report, _ = _fn(demo, "on_validate").fn(snapshot, "en", False, *form)
     assert "Saving creates .env" in report
 
@@ -186,13 +186,13 @@ def test_a_missing_file_is_created_complete_by_a_plain_save(tmp_path: Path) -> N
     assert "Created .env." in saved
     assert "backend, TAN_tension bridge, Fusion coverage probe" in saved
     # Byte for byte, line endings included: the example with one line changed.
-    expected = editor.load(_EXAMPLE).text.replace("APP_ENV=local", "APP_ENV=prod")
+    expected = editor.load(_EXAMPLE).text.replace("APP_NAME=EOS Music PoC API", "APP_NAME=prod")
     assert editor.load(env_path).text == expected
 
 
 def test_an_old_file_is_offered_and_given_the_keys_it_lacks(tmp_path: Path) -> None:
     env_path = tmp_path / ".env"
-    env_path.write_text("APP_ENV=old\n", encoding="utf-8")
+    env_path.write_text("APP_NAME=old\n", encoding="utf-8")
     demo = settings_ui.build_ui(env_path=env_path, example_path=_EXAMPLE)
 
     outputs = _fn(demo, "on_refresh").fn("en")

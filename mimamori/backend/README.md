@@ -41,16 +41,12 @@ on, run a single worker without it — `backend_start.bat` already does
 ## Environment Variables
 
 - `APP_NAME` default `EOS Music PoC API`
-- `APP_ENV` default `local`
 - `API_PREFIX` default `/poc/music`
 - `DATABASE_URL` example `postgresql+asyncpg://user:pass@localhost:5432/eos_music`
-- `REDIS_URL` example `redis://localhost:6379/0`
-- `LLM_BASE_URL` optional
 - `SPOTIFY_BASE_URL` default `https://api.spotify.com/v1`
 - `SPOTIFY_TOKEN` optional static fallback for backend playback
 - `SPOTIFY_DEFAULT_DRIVER_ID` default `driver_001`
-- `SPOTIFY_SCOPE` Spotify playback scopes
-- `RECOMMENDER_STORE_MODE` default `memory_db_fallback`
+- `SPOTIFY_SCOPE` Spotify playback scopes (forwarded to TAN_recommender's login, which currently requests its own `SPOTIFY_SCOPE` instead)
 - `RECOMMENDER_BASE_URL` default `http://127.0.0.1:18090`
 - `RECOMMENDER_TIMEOUT_MS` default `3000`
 - `AUTO_OBSERVATION_ENABLED` default `false` — when `true`, `player_test.html` auto-submits 30s/120s playback observations (inferred from the Spotify Web Playback SDK state) instead of requiring a manual click; the current value is exposed to the page via `GET /poc/music/player/config`

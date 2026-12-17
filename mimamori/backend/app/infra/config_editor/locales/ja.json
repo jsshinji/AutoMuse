@@ -98,7 +98,9 @@
     "privacy_review": "プライバシーレビューが完了するまでロックされています"
   },
   "retired": {
-    "spotify_oauth_in_recommender": "Spotify OAuth は TAN_recommender 側で行われます。Spotify ダッシュボードの登録値と一致させるリダイレクト URI は、TAN_recommender の .env の SPOTIFY_REDIRECT_URI です。"
+    "spotify_oauth_in_recommender": "Spotify OAuth は TAN_recommender 側で行われます。Spotify ダッシュボードの登録値と一致させるリダイレクト URI は、TAN_recommender の .env の SPOTIFY_REDIRECT_URI です。",
+    "never_read": "初期の版で定義されていましたが、どのコードからも読み込まれていませんでした。",
+    "spotify_credentials_in_recommender": "Spotify OAuth は TAN_recommender 側で行われます。クライアント ID・クライアントシークレット・アカウント API の URL は TAN_recommender の .env から読み込まれます。"
   },
   "preflight": {
     "title": "デプロイ前チェック（.env の外側）",
@@ -169,7 +171,6 @@
   },
   "field": {
     "app_name": {"label": "アプリケーション名"},
-    "app_env": {"label": "実行環境名"},
     "api_prefix": {
       "label": "API パスのプレフィックス",
       "note": "変更すると、すべてのエンドポイントと player_test.html の URL が変わります。"
@@ -178,22 +179,13 @@
       "label": "データベース URL",
       "note": "asyncpg 形式の PostgreSQL 接続文字列。変更後はマイグレーションの適用先も確認してください。"
     },
-    "redis_url": {"label": "Redis URL"},
-    "llm_base_url": {"label": "LLM サービスのベース URL"},
     "spotify_base_url": {"label": "Spotify Web API のベース URL"},
-    "spotify_accounts_base_url": {"label": "Spotify アカウント API のベース URL"},
     "spotify_token": {"label": "Spotify アクセストークン（固定）"},
-    "spotify_client_id": {"label": "Spotify クライアント ID"},
-    "spotify_client_secret": {"label": "Spotify クライアントシークレット"},
     "spotify_default_driver_id": {
       "label": "既定のドライバー ID",
       "note": "driver_id を指定しない API 呼び出しと、観測・介入ループが使うドライバーです。"
     },
     "spotify_scope": {"label": "Spotify OAuth スコープ"},
-    "recommender_store_mode": {
-      "label": "推薦ストアのモード",
-      "note": "memory_db_fallback：メモリを優先し、なければ DB を参照します。"
-    },
     "recommender_base_url": {"label": "推薦サービス（TAN_recommender）のベース URL"},
     "recommender_timeout_ms": {"label": "推薦サービスのタイムアウト（ms）"},
     "auto_observation_enabled": {

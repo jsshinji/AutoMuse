@@ -48,7 +48,7 @@ def test_takeover_stays_locked_until_the_privacy_review() -> None:
 
 def test_secrets_are_marked() -> None:
     secrets = {spec.name for spec in catalog.fields() if spec.is_secret}
-    assert secrets == {"spotify_token", "spotify_client_secret"}
+    assert secrets == {"spotify_token"}
 
 
 def test_retired_keys_are_not_live_fields() -> None:
@@ -134,5 +134,5 @@ class TestTranslate:
         assert "x.env" in i18n.t("en", "ui.backup", path="x.env")
 
     def test_note_is_optional(self) -> None:
-        assert i18n.field_note("en", "redis_url") is None
+        assert i18n.field_note("en", "app_name") is None
         assert i18n.field_note("en", "intervention_execute_enabled")

@@ -152,7 +152,7 @@ def test_rule_version_rule_compares_against_the_loaded_file() -> None:
     # The file already had a changed band; editing something else is not a
     # band change.
     original = {**_example(), "INTERVENTION_CALM_DOWN_LOW": "1.2"}
-    candidate = {**original, "APP_ENV": "dev"}
+    candidate = {**original, "APP_NAME": "dev"}
     assert "band_changed_without_rule_version" not in _codes(candidate, original)
 
 

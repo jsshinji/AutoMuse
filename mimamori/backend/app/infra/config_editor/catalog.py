@@ -51,6 +51,16 @@ RETIRED_KEYS: dict[str, str] = {
     # TAN_recommender runs the Spotify OAuth flow; the redirect URI that must
     # match the Spotify dashboard is the one in its own .env.
     "SPOTIFY_REDIRECT_URI": "spotify_oauth_in_recommender",
+    # The OAuth client credentials and the accounts endpoint live in
+    # TAN_recommender's .env for the same reason.
+    "SPOTIFY_ACCOUNTS_BASE_URL": "spotify_credentials_in_recommender",
+    "SPOTIFY_CLIENT_ID": "spotify_credentials_in_recommender",
+    "SPOTIFY_CLIENT_SECRET": "spotify_credentials_in_recommender",
+    # Defined in an early version and never read by anything.
+    "APP_ENV": "never_read",
+    "REDIS_URL": "never_read",
+    "LLM_BASE_URL": "never_read",
+    "RECOMMENDER_STORE_MODE": "never_read",
 }
 
 Kind = Literal["bool", "int", "float", "str"]
