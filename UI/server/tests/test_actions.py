@@ -173,6 +173,7 @@ def test_preset_requests_match_the_mimamori_contract(preset_id: str) -> None:
     schema = json.loads((CONTRACTS / "music_decision_request.schema.json").read_text("utf-8"))
     request = build_decision_request(PRESETS[preset_id], driver_id="driver_001")
     jsonschema.validate(request, schema)
+    assert request["trigger_source"] == "operator"
 
 
 def test_preset_event_types_match_the_mock_screen() -> None:

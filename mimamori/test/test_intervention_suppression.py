@@ -133,11 +133,21 @@ def starter(repo: FakeRepo, *, enabled: bool = True) -> InterventionStarter:
 
 class TestServerRule:
     @pytest.mark.asyncio
+    async def test_trigger_reaps_expired_selecting_session_without_a_tick(self) -> None:
+        repo = FakeRepo(active_row(state="selecting", attempt_no=0))
+        decision = await starter(repo).evaluate_trigger(
+            driver_id="driver_001", event_type="stress_high", now=T0 + timedelta(seconds=900)
+        )
+        assert not decision.suppress
+        assert repo.advances[0].state == "handoff"
+        assert repo.transitions[0].reason == "max_duration_reached"
+
+    @pytest.mark.asyncio
     async def test_an_automatic_trigger_is_suppressed_while_a_session_runs(self) -> None:
         repo = FakeRepo(active_row())
 
         decision = await starter(repo).evaluate_trigger(
-            driver_id="driver_001", event_type="stress_high"
+            driver_id="driver_001", event_type="stress_high", now=T0
         )
 
         assert decision.suppress is True
@@ -148,7 +158,7 @@ class TestServerRule:
     @pytest.mark.asyncio
     async def test_nothing_is_suppressed_without_an_active_session(self) -> None:
         decision = await starter(FakeRepo(None)).evaluate_trigger(
-            driver_id="driver_001", event_type="stress_high"
+            driver_id="driver_001", event_type="stress_high", now=T0
         )
 
         assert decision.suppress is False
@@ -196,14 +206,14 @@ class TestServerRule:
     @pytest.mark.parametrize("event", sorted(AUTOMATIC_EVENTS))
     async def test_every_automatic_event_is_covered(self, event: str) -> None:
         decision = await starter(FakeRepo(active_row())).evaluate_trigger(
-            driver_id="driver_001", event_type=event
+            driver_id="driver_001", event_type=event, now=T0
         )
         assert decision.suppress is True
 
     @pytest.mark.asyncio
     async def test_the_loop_being_off_suppresses_nothing(self) -> None:
         decision = await starter(FakeRepo(active_row()), enabled=False).evaluate_trigger(
-            driver_id="driver_001", event_type="stress_high"
+            driver_id="driver_001", event_type="stress_high", now=T0
         )
 
         assert decision.suppress is False
@@ -215,7 +225,7 @@ class TestServerRule:
         repo = FakeRepo(error=RuntimeError("db down"))
 
         decision = await starter(repo).evaluate_trigger(
-            driver_id="driver_001", event_type="stress_high"
+            driver_id="driver_001", event_type="stress_high", now=T0
         )
 
         assert decision.suppress is False
@@ -246,7 +256,7 @@ class TestEscalationAudit:
         repo = FakeRepo(active_row())
 
         await starter(repo).evaluate_trigger(
-            driver_id="driver_001", event_type="stress_high"
+            driver_id="driver_001", event_type="stress_high", now=T0
         )
 
         assert len(repo.transitions) == 1
@@ -281,6 +291,46 @@ def _service(*, suppressed: bool) -> DecisionService:
 
 
 class TestSuppressedResponse:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("event", ["stress_high", "fatigue_high", "continuous_drive_long"])
+    async def test_operator_replaces_selecting_session_and_preserves_event(self, event: str) -> None:
+        now = datetime.now(UTC)
+        repo = FakeRepo(active_row(
+            state="selecting", attempt_no=0, started_at_utc=now,
+            deadline_at_utc=now + timedelta(minutes=15),
+        ))
+        svc = _service(suppressed=False)
+        svc._intervention = starter(repo)
+        svc._intervention.open = AsyncMock()
+        request = make_decision_request(event_type=event)
+        request.trigger_source = "operator"
+        response = await svc.decide(request)
+        assert response.playback_action.action == "play"
+        assert repo.advances[0].end_reason == "user_manual_request"
+        assert repo.transitions[0].from_state == "selecting"
+        assert svc._recommender.decide.await_args.args[0].event_type == event
+        assert svc._repo.save_snapshot_and_items.await_args.kwargs["event_type"] == event
+        svc._intervention.open.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("case", ["unsafe_scene", "recommend_only", "disallowed", "empty"])
+    async def test_operator_without_playback_does_not_take_over(self, case: str) -> None:
+        svc = _service(suppressed=False)
+        request = make_decision_request(
+            event_type="unsafe_scene" if case == "unsafe_scene" else "stress_high",
+            execution_mode="recommend_only" if case == "recommend_only" else "autoplay",
+            autoplay_allowed=case != "disallowed",
+        )
+        request.trigger_source = "operator"
+        if case == "empty":
+            svc._recommender.decide.side_effect = RuntimeError("offline")
+        response = await svc.decide(request)
+        assert response.playback_action.action == "none"
+        svc._intervention.evaluate_trigger.assert_awaited_once_with(
+            driver_id="driver_001", event_type=request.event_type
+        )
+        svc._intervention.open.assert_not_awaited()
+
     @pytest.mark.asyncio
     async def test_playback_is_not_suggested(self) -> None:
         svc = _service(suppressed=True)

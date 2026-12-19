@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import ValidationError
 
+from app.infra.repositories.intervention_repository import ClaimedCandidate
 from app.infra.settings import Settings
 from app.services.intervention.coordinator import (
     InterventionConfig,
@@ -126,6 +128,45 @@ class TestShadowDoesNotRegress:
 
 
 class TestLiveSwitch:
+    @pytest.mark.asyncio
+    async def test_cold_start_can_select_without_a_playback_session(self) -> None:
+        executor = FakeExecutor()
+        repo = FakeRepo(row(state="selecting", attempt_no=0))
+        await coordinator(repo, executor=executor).on_tick(
+            now=T0, session=None, samples=[], player=player()
+        )
+        assert executor.calls[0]["attempt_no"] == 1
+        assert repo.updates[0].state == "playing"
+
+    @pytest.mark.asyncio
+    async def test_cold_start_does_not_steer_another_driver(self) -> None:
+        executor = FakeExecutor()
+        repo = FakeRepo(row(state="selecting", driver_id="other_driver", attempt_no=0))
+        await coordinator(repo, executor=executor).on_tick(
+            now=T0, session=None, samples=[], player=player()
+        )
+        assert executor.calls == []
+        assert repo.updates == []
+
+    @pytest.mark.asyncio
+    async def test_cockpit_playback_counts_as_first_attempt_without_restarting(self) -> None:
+        executor = FakeExecutor()
+        repo = FakeRepo(row(state="selecting", attempt_no=0))
+        session = playback()
+        repo.claim_next_candidate = AsyncMock(
+            return_value=ClaimedCandidate(track_id=session.track_id, rank=0, remaining=2)
+        )
+        await coordinator(repo, executor=executor).on_tick(
+            now=T0, session=session, samples=[], player=player()
+        )
+        repo.claim_next_candidate.assert_awaited_once_with(
+            intervention_id=repo.row.intervention_id, attempt_no=1, observed_track_id=session.track_id
+        )
+        assert executor.calls == []
+        assert repo.updates[0].attempt_no == 1
+        assert repo.updates[0].candidates_remaining == 2
+        assert repo.transitions[0].reason == "playback_observed"
+
     @pytest.mark.asyncio
     async def test_selecting_drives_a_real_switch(self) -> None:
         executor = FakeExecutor()

@@ -9,6 +9,10 @@
 3. 回放模式下按时间轴读出场景文件中的事件，前端无需区分实时与回放；
 4. 构建后托管 `../web/dist` 的静态文件。
 
+实时模式下，Operator 的预设请求附带 `trigger_source="operator"`，并保留原始 `event_type`。mimamori 在取得允许自动播放的候选曲后，结束同一驾驶员的旧干预并开始新干预。危险场景、仅推荐模式或无候选曲时不会接管。传感器请求不带这个标记，已有干预期间仍只返回推荐。
+
+部署时先更新并重启 mimamori，再更新并重启 UI/server。建议让 `UI_DRIVER_ID` 与 mimamori 的 `SPOTIFY_DEFAULT_DRIVER_ID` 一致。没有播放记录时，后台只对默认驾驶员执行播放操作，其他驾驶员的会话仍会检查超时。
+
 它只通过 HTTP 调用其他服务，不导入 `mimamori/` 或 `recommender/` 的代码，也不读它们的数据库。
 
 ## 启动

@@ -51,9 +51,9 @@ class FakeRepo:
         self.attempt_results: list[tuple[str, str]] = []
         self.attempt_result_calls: list[Any] = []
 
-    async def load_active(self, driver_id: str) -> InterventionSessionRow | None:
+    async def list_active(self) -> list[InterventionSessionRow]:
         self.load_calls += 1
-        return self.row
+        return [self.row] if self.row else []
 
     async def advance(
         self,
@@ -65,6 +65,13 @@ class FakeRepo:
         if self.advance_error is not None:
             raise self.advance_error
         self.updates.append(update)
+        if self.row and self.advance_result is not None:
+            self.row = replace(
+                self.row, version=self.advance_result, state=update.state,
+                last_evaluated_at_utc=update.last_evaluated_at_utc or self.row.last_evaluated_at_utc,
+                candidates_remaining=update.candidates_remaining, attempt_no=update.attempt_no,
+                suspended_at_utc=update.suspended_at_utc,
+            )
         return self.advance_result
 
     async def list_attempt_results(self, intervention_id: Any) -> list[tuple[str, str]]:
@@ -184,6 +191,27 @@ def samples(levels: list[int | None], *, start_ms: int = 60_000) -> list[Tension
 
 class TestGating:
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("driver_id", ["driver_001", "other_driver"])
+    @pytest.mark.parametrize(
+        "state,elapsed,reason",
+        [("selecting", 900, "max_duration_reached"), ("suspended", 180, "suspend_timeout")],
+    )
+    async def test_cold_start_reaps_expired_rows_without_playback(
+        self, driver_id: str, state: str, elapsed: int, reason: str
+    ) -> None:
+        repo = FakeRepo(row(
+            driver_id=driver_id, state=state, attempt_no=0,
+            suspended_at_utc=T0 if state == "suspended" else None,
+        ))
+        loop = InterventionCoordinator(repository=repo, config=config())  # type: ignore[arg-type]
+        now = T0 + timedelta(seconds=elapsed)
+        await loop.on_tick(now=now, session=None, samples=[], player=player(reachable=False))
+        assert repo.updates[0].end_reason == reason
+        assert repo.updates[0].completed_at_utc == now
+        assert repo.transitions[0].reason == reason
+        assert loop.status()["active_intervention"] is None
+
+    @pytest.mark.asyncio
     async def test_disabled_does_nothing_at_all(self) -> None:
         repo = FakeRepo(row())
         coordinator = InterventionCoordinator(
@@ -207,26 +235,26 @@ class TestGating:
         assert repo.updates == []
 
     @pytest.mark.asyncio
-    async def test_no_playback_and_no_cache_cannot_resolve_a_driver(self) -> None:
+    async def test_cold_start_without_playback_loads_default_driver(self) -> None:
         repo = FakeRepo(row())
         coordinator = InterventionCoordinator(repository=repo, config=config())  # type: ignore[arg-type]
 
         await coordinator.on_tick(now=T0, session=None, samples=[], player=player())
 
-        assert repo.load_calls == 0
+        assert repo.load_calls == 1
+        assert coordinator.status()["active_intervention"]["intervention_id"] == str(SESSION_ID)
 
     @pytest.mark.asyncio
-    async def test_the_session_is_loaded_once_and_cached(self) -> None:
+    async def test_a_session_replaced_on_another_instance_is_reloaded(self) -> None:
         repo = FakeRepo(row())
         coordinator = InterventionCoordinator(repository=repo, config=config())  # type: ignore[arg-type]
 
-        for offset in (0, 5, 10):
-            await coordinator.on_tick(
-                now=T0 + timedelta(seconds=offset), session=playback(), samples=[],
-            player=player(),
+        await coordinator.on_tick(now=T0, session=playback(), samples=[], player=player())
+        repo.row = row(intervention_id=uuid4(), state="selecting", attempt_no=0)
+        await coordinator.on_tick(now=T0, session=None, samples=[], player=player())
+        assert coordinator.status()["active_intervention"]["intervention_id"] == str(
+            repo.row.intervention_id
         )
-
-        assert repo.load_calls == 1
 
 
 # --------------------------------------------------------------------------

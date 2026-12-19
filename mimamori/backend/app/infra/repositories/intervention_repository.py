@@ -332,7 +332,7 @@ class InterventionRepository:
         )
 
     async def list_active(self) -> list[InterventionSessionRow]:
-        """Every active session. Used on startup to resume or suspend."""
+        """Include sessions whose driver has no observable playback yet."""
 
         sql = text(
             f"SELECT {_SELECT_COLUMNS} FROM music_intervention_session "
@@ -572,9 +572,12 @@ class InterventionRepository:
         *,
         intervention_id: UUID,
         attempt_no: int,
+        observed_track_id: str | None = None,
     ) -> ClaimedCandidate | None:
         """Take the next pending candidate, or None when the queue is empty.
 
+        When the cockpit already started playback, only claim that track.
+        Recheck the session in case takeover occurred during re-ranking.
         One statement, so two ticks racing cannot claim the same row.
         ``FOR UPDATE SKIP LOCKED`` makes a concurrent claim take the next one
         instead of blocking on it.
@@ -590,6 +593,17 @@ class InterventionRepository:
                 WHERE id = (
                     SELECT id FROM music_intervention_candidate
                     WHERE intervention_id = :intervention_id AND state = 'pending'
+                      AND (CAST(:observed_track_id AS TEXT) IS NULL
+                           OR track_id = :observed_track_id)
+                      AND EXISTS (
+                          SELECT 1 FROM music_intervention_session AS s
+                          WHERE s.intervention_id = :intervention_id AND s.state = 'selecting'
+                            -- Older deployments also queued recommendation-only decisions.
+                            AND NOT EXISTS (
+                                SELECT 1 FROM music_recommendation_snapshot AS r
+                                WHERE r.context_id = s.trigger_context_id AND r.autoplay = FALSE
+                            )
+                      )
                     ORDER BY rank ASC
                     FOR UPDATE SKIP LOCKED
                     LIMIT 1
@@ -612,7 +626,11 @@ class InterventionRepository:
             row = (
                 await conn.execute(
                     sql,
-                    {"intervention_id": intervention_id, "attempt_no": attempt_no},
+                    {
+                        "intervention_id": intervention_id,
+                        "attempt_no": attempt_no,
+                        "observed_track_id": observed_track_id,
+                    },
                 )
             ).mappings().first()
 

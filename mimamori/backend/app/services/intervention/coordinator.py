@@ -19,6 +19,7 @@ the replay harness instead of by real traffic.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -91,6 +92,7 @@ _EVENT_FOR_SWITCH: dict[str, ExternalEvent] = {
 @dataclass(frozen=True, slots=True)
 class InterventionConfig:
     enabled: bool = False
+    default_driver_id: str = "driver_001"
     evaluation_first_sec: float = 90.0
     evaluation_interval_sec: float = 30.0
     max_duration_sec: float = 900.0
@@ -104,6 +106,7 @@ def build_config(settings: Settings | None = None) -> InterventionConfig:
     settings = settings or get_settings()
     return InterventionConfig(
         enabled=settings.intervention_loop_enabled,
+        default_driver_id=settings.spotify_default_driver_id,
         evaluation_first_sec=settings.intervention_evaluation_first_sec,
         evaluation_interval_sec=settings.intervention_evaluation_interval_sec,
         max_duration_sec=settings.intervention_max_duration_sec,
@@ -168,8 +171,10 @@ class InterventionCoordinator:
         # Absent means Phase B: the queue fixed when the intervention opened is
         # the only source of candidates.
         self._rerecommender = rerecommender
-        # The session being advanced, cached so a tick with no active playback
-        # can still check deadlines. Always re-read after a version conflict.
+        # Serialize takeover with a tick that may be about to send a command.
+        self._lock = asyncio.Lock()
+        # For reporting and within-tick transitions only. Other instances may
+        # replace a session between ticks.
         self._active: InterventionSessionRow | None = None
         # Last device the driver was seen listening on, from the /me/player
         # poll the observer already runs. Phase B targets switches at it.
@@ -197,20 +202,39 @@ class InterventionCoordinator:
         if not self._config.enabled:
             return
 
-        active = await self._resolve_active(session)
+        async with self._lock:
+            await self._tick(now=now, session=session, samples=samples, player=player)
+
+    async def _tick(
+        self,
+        *,
+        now: datetime,
+        session: ActiveSession | None,
+        samples: list[TensionSample],
+        player: PlayerObservation,
+    ) -> None:
+        driver_id = session.driver_id if session else self._config.default_driver_id
+        # A cold start can have a persisted intervention but no Spotify
+        # session. Check every driver's deadlines, steering only this player.
+        active = None
+        for row in await self._repo.list_active():
+            observed = session if row.driver_id == driver_id else None
+            expired = check_deadlines(
+                self._snapshot(row, observed), now=now, params=self._config.machine
+            )
+            if expired is not None:
+                await self._commit(row, expired, now=now, evaluation=None, session=observed)
+            elif row.driver_id == driver_id:
+                active = row
+        if self._active is None or self._active.driver_id != driver_id:
+            self._device_id = None
+        self._active = active
         if active is None:
             return
 
         self._observe_device(player)
 
-        # Deadlines are checked before anything else and regardless of whether
-        # a window is available. A session whose sensor died would otherwise
-        # never be advanced again, because the evaluation path never runs.
         snapshot = self._snapshot(active, session)
-        expired = check_deadlines(snapshot, now=now, params=self._config.machine)
-        if expired is not None:
-            await self._commit(active, expired, now=now, evaluation=None, session=session)
-            return
 
         blocker = self._player_blocker(player)
         if blocker is not None:
@@ -270,13 +294,34 @@ class InterventionCoordinator:
         being handled piecemeal at the call sites.
         """
 
-        if self._config.machine.shadow or self._executor is None:
+        observe_only = self._config.machine.shadow or self._executor is None
+        already_playing = (
+            active.attempt_no == 0
+            and session is not None
+            and session.is_recommended
+            and session.context_id == active.trigger_context_id
+        )
+        if observe_only or already_playing:
             if session is None:
                 return
+            remaining = None
+            if not observe_only:
+                # The cockpit has already acted on /decision. Account for the
+                # track in the queue without sending a second Spotify command.
+                claimed = await self._repo.claim_next_candidate(
+                    intervention_id=active.intervention_id,
+                    attempt_no=1,
+                    observed_track_id=session.track_id,
+                )
+                if claimed is not None:
+                    remaining = claimed.remaining
             started = apply_event(
                 snapshot, "playback_observed", now=now, params=self._config.machine
             )
-            await self._commit(active, started, now=now, evaluation=None, session=session)
+            await self._commit(
+                active, started, now=now, evaluation=None, session=session,
+                candidates_remaining=remaining,
+            )
             return
 
         switch_reason = active.pending_direction or "selecting"
@@ -420,20 +465,6 @@ class InterventionCoordinator:
         if player.device_available is False or not self._device_id:
             return "device_unavailable"
         return None
-
-    async def _resolve_active(
-        self,
-        session: ActiveSession | None,
-    ) -> InterventionSessionRow | None:
-        if self._active is not None:
-            return self._active
-        if session is None:
-            # Nothing playing and nothing cached: there is no driver to look
-            # the session up by. It will be picked up on the next tick that has
-            # playback, or by the startup scan.
-            return None
-        self._active = await self._repo.load_active(session.driver_id)
-        return self._active
 
     def _snapshot(
         self,
@@ -579,7 +610,7 @@ class InterventionCoordinator:
             ),
             end_reason=decision.end_reason,
             completed_at_utc=now if decision.is_terminal else None,
-            last_device_id=self._device_id,
+            last_device_id=self._device_id if active is self._active else None,
         )
 
         try:
@@ -592,14 +623,14 @@ class InterventionCoordinator:
             # advance is not best-effort on purpose. Drop the cached row so the
             # next tick re-reads rather than advancing from a stale view.
             logger.warning("intervention advance failed for %s: %s", active.intervention_id, exc)
-            self._active = None
+            self._invalidate(active)
             return False
 
         if version is None:
             # Another writer won. Re-read rather than retry: the decision was
             # computed from a view that no longer holds.
             self._advance_conflicts += 1
-            self._active = None
+            self._invalidate(active)
             return False
 
         await self._audit(active, decision, now=now, evaluation=evaluation, session=session)
@@ -611,46 +642,42 @@ class InterventionCoordinator:
                 decision.next_state,
                 decision.end_reason,
             )
-            self._active = None
+            self._invalidate(active)
             return True
 
         self._active = self._apply(active, decision, update, version=version)
         return True
 
-    async def cancel_for_manual_request(
+    def _invalidate(self, row: InterventionSessionRow) -> None:
+        if self._active and self._active.intervention_id == row.intervention_id:
+            self._active = None
+
+    async def resolve_for_trigger(
         self,
         driver_id: str,
         *,
         now: datetime,
-    ) -> bool:
-        """End the driver's current intervention before a manual request proceeds.
-
-        This deliberately uses the same state-machine, optimistic write and
-        audit path as observation ticks.  Updating this coordinator's cache is
-        essential in live mode: a database-only cancellation could otherwise
-        leave a cached ``selecting`` row able to send one more playback command.
-        """
-
-        active = await self._repo.load_active(driver_id)
-        if active is None:
-            if self._active is not None and self._active.driver_id == driver_id:
-                self._active = None
-            return False
-
-        self._active = active
-        decision = apply_event(
-            self._snapshot(active, None),
-            "manual_request",
-            now=now,
-            params=self._config.machine,
-        )
-        return await self._commit(
-            active,
-            decision,
-            now=now,
-            evaluation=None,
-            session=None,
-        )
+        manual: bool,
+    ) -> InterventionSessionRow | None:
+        """Return any session still blocking this trigger after expiry or takeover."""
+        async with self._lock:
+            active = await self._repo.load_active(driver_id)
+            if active is None:
+                if self._active and self._active.driver_id == driver_id:
+                    self._active = None
+                return None
+            snapshot = self._snapshot(active, None)
+            decision = check_deadlines(snapshot, now=now, params=self._config.machine)
+            if decision is None:
+                if not manual:
+                    return active
+                decision = apply_event(
+                    snapshot, "manual_request", now=now, params=self._config.machine
+                )
+            if await self._commit(active, decision, now=now, evaluation=None, session=None):
+                return None
+            # A concurrent writer may have ended or replaced the session.
+            return await self._repo.load_active(driver_id)
 
     async def _audit(
         self,

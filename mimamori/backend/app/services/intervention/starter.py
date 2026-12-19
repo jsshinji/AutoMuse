@@ -94,14 +94,17 @@ class InterventionStarter:
 
         if not self._config.enabled:
             return SuppressionDecision(suppress=False)
-        if event_type == "manual_request":
-            await self._cancel_for_manual_request(driver_id, now=now)
-            return SuppressionDecision(suppress=False)
-        if event_type not in AUTOMATIC_EVENTS:
+        manual = event_type == "manual_request"
+        if not manual and event_type not in AUTOMATIC_EVENTS:
             return SuppressionDecision(suppress=False)
 
+        coordinator = get_coordinator() or InterventionCoordinator(
+            repository=self._repo, config=self._config
+        )
         try:
-            active = await self._repo.load_active(driver_id)
+            active = await coordinator.resolve_for_trigger(
+                driver_id, manual=manual, now=now or datetime.now(timezone.utc)
+            )
         except Exception as exc:  # pragma: no cover - must never fail /decide
             logger.warning("could not check for an active intervention: %s", exc)
             return SuppressionDecision(suppress=False)
@@ -120,35 +123,6 @@ class InterventionStarter:
                 "suppressed:no_play",
             ),
         )
-
-    async def _cancel_for_manual_request(
-        self,
-        driver_id: str,
-        *,
-        now: datetime | None,
-    ) -> None:
-        """Cancel an active loop session while allowing the request through.
-
-        The owner process exposes its coordinator, so use it when available to
-        invalidate the same in-memory row the live loop would otherwise act
-        on.  A standby/API-only process still applies the identical state
-        transition through a short-lived coordinator backed by this starter's
-        repository.
-        """
-
-        coordinator = get_coordinator()
-        if coordinator is None:
-            coordinator = InterventionCoordinator(
-                repository=self._repo,
-                config=self._config,
-            )
-        try:
-            await coordinator.cancel_for_manual_request(
-                driver_id,
-                now=now or datetime.now(timezone.utc),
-            )
-        except Exception as exc:  # pragma: no cover - must never fail /decide
-            logger.warning("could not cancel intervention for manual request: %s", exc)
 
     async def _record_escalation(
         self,

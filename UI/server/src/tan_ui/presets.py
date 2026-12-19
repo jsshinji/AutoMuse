@@ -159,6 +159,7 @@ def build_decision_request(
         "timestamp_utc": iso(now),
         "intent": "music_mood_regulation",
         "event_type": infer_event_type(v),
+        "trigger_source": "operator",
         "execution_mode": v["execution_mode"],
         "policy_constraints": {
             "avoid_high_arousal": bool(v["avoid_high_arousal"]),

@@ -207,6 +207,20 @@ class TestInsert:
 
 class TestClaim:
     @pytest.mark.asyncio
+    async def test_observed_claim_is_scoped_to_track_and_selecting_session(
+        self, monkeypatch: Any
+    ) -> None:
+        connection = FakeConnection([FakeResult([])])
+        patch_engine(monkeypatch, connection)
+        await InterventionRepository().claim_next_candidate(
+            intervention_id=SESSION_ID, attempt_no=1, observed_track_id="t1"
+        )
+        assert connection.params[0]["observed_track_id"] == "t1"
+        assert "track_id = :observed_track_id" in connection.statements[0]
+        assert "state = 'selecting'" in connection.statements[0]
+        assert "r.autoplay = FALSE" in connection.statements[0]
+
+    @pytest.mark.asyncio
     async def test_claiming_returns_the_track_and_the_true_remainder(
         self, monkeypatch: Any
     ) -> None:

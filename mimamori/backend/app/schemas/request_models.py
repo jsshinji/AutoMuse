@@ -86,6 +86,7 @@ class MusicDecisionRequest(BaseModel):
     timestamp_utc: datetime
     intent: Literal["music_mood_regulation"]
     event_type: EventType
+    trigger_source: Literal["operator"] | None = None
     execution_mode: ExecutionMode = "autoplay"
     policy_constraints: PolicyConstraints = Field(default_factory=PolicyConstraints)
     user_profile: UserProfile

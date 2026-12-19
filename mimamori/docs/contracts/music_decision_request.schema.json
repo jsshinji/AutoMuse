@@ -36,6 +36,10 @@
         "unsafe_scene"
       ]
     },
+    "trigger_source": {
+      "description": "Operator preset. A playable request replaces the driver's active intervention while preserving event_type.",
+      "enum": ["operator", null]
+    },
     "execution_mode": {
       "type": "string",
       "enum": [

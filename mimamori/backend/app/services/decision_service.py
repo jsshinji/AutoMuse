@@ -75,6 +75,7 @@ class DecisionService:
 
     async def decide(self, payload: MusicDecisionRequest) -> MusicDecisionResponse:
         target_effect, reasons, unsafe_scene = self._rules.evaluate(payload)
+        unsafe_scene = unsafe_scene or payload.event_type == "unsafe_scene"
         driver_id = payload.user_profile.driver_id
         # Sampled here, at the trigger, and not where the session is opened
         # further down. The recommender round trip can take minutes on a local
@@ -83,11 +84,6 @@ class DecisionService:
         # stress that justified the trigger -- understating the distance the
         # intervention then has to close.
         baseline = self._baseline()
-        # Decision D3. Checked here, on the server, because the tension bridge
-        # is one caller among several: the mock UI, the head unit and any
-        # manual test reach the same endpoint, and a rule only the bridge
-        # honours stops none of them.
-        suppression = await self._check_active_intervention(payload, driver_id)
         recommender_request = RecommendationDecideRequest(
             request_id=payload.context_id,
             context_id=payload.context_id,
@@ -186,6 +182,12 @@ class DecisionService:
         selected_track = recommendations[0].track_id if recommendations else None
         if not selected_track:
             autoplay = False
+        # Decide takeover only once we have a playable replacement. Keep the
+        # actual event type for ranking, audit, and subsequent recommendations.
+        operator_takeover = payload.trigger_source == "operator" and autoplay
+        suppression = await self._check_active_intervention(
+            "manual_request" if operator_takeover else payload.event_type, driver_id
+        )
         if suppression.suppress:
             # The loop is already steering this driver. Candidates are still
             # returned, for display and for debugging, but nothing here may
@@ -262,9 +264,9 @@ class DecisionService:
         except Exception as exc:  # pragma: no cover - best effort storage
             logger.warning("decision snapshot save skipped: %s", exc)
 
-        if suppression.suppress:
-            # The driver already has a session; opening a second one is what
-            # the partial unique index would reject anyway.
+        if not autoplay:
+            # A live coordinator can start playback even without a UI player.
+            # Never queue a recommendation-only decision for later execution.
             return response
 
         await self._open_intervention(
@@ -280,7 +282,7 @@ class DecisionService:
 
     async def _check_active_intervention(
         self,
-        payload: MusicDecisionRequest,
+        event_type: str,
         driver_id: str,
     ) -> SuppressionDecision:
         """Whether an active intervention should hold this trigger back.
@@ -293,7 +295,7 @@ class DecisionService:
         try:
             return await self._intervention.evaluate_trigger(
                 driver_id=driver_id,
-                event_type=payload.event_type,
+                event_type=event_type,
             )
         except Exception as exc:  # pragma: no cover - must never fail /decide
             logger.warning("intervention suppression check skipped: %s", exc)
